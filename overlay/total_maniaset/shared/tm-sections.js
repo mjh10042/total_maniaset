@@ -123,6 +123,7 @@
     const s = String(name || '').toLowerCase();
     const mma = s.includes('mma');
     const legacy = s.includes('2.3.5') || s.includes('legacy');
+    if (s.includes('3.3.1')) return mma ? 'v331avg' : 'v331';
     return mma && !legacy ? 'mma' : legacy && !mma ? 'legacy' : 'average';
   }
 
@@ -306,10 +307,12 @@
       try {
         const sevenK = String(this.s.dan7kModel || '').toLowerCase().includes('danoverlay') ? 'danoverlay' : 'total_maniaset';
         const rc = rcOf(this.s.danEngine);
+        const v331 = rc === 'v331' || rc === 'v331avg';
         const r = await this._job({
-          type: 'sections', text: this.text, mod: this.mods.label || 'NM', rate: this.mods.rate, engine: 'legacy',
+          type: 'sections', text: this.text, mod: this.mods.label || 'NM', rate: this.mods.rate,
+          engine: v331 ? 'isor' : 'legacy', version: v331 ? '3.3.1' : '2.3.5',
           difficulty: this.version, srOfficial: 0, modLabel: this.mods.label, sevenK,
-          lnModel: rc === 'legacy' ? 'danoverlay' : 'total_maniaset', rc, classic: this.mods.classic,
+          lnModel: rc === 'legacy' || rc === 'v331' ? 'danoverlay' : 'total_maniaset', rc, classic: this.mods.classic,
         });
         if (key === this._key()) {
           const ok = Boolean(r && r.ok && r.payload);

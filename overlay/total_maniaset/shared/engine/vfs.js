@@ -192,4 +192,6 @@ export const CONFIG_FILES = [
   'sr_means_7k.json', 'vsrg_ridge_model.json',
   'tm_7k_calibration.json', // total_maniaset's 7K model (tools/dan7k_calibrate.py)
   'tm_ln4k_calibration.json', // total_maniaset's 4K LN Course model (tools/ln4k_calibrate.py)
+  // DanOverlay 3.3.1's models (isor_engine_331.js, classifier_331.js)
+  'v331/vsrg_ridge_model.json', 'v331/rice_model.json', 'v331/classifier_model.json',
 ];

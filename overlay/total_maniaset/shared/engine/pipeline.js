@@ -35,6 +35,10 @@ import {
 } from './ln_course_estimator.js';
 import { estimate_7k } from './tm_7k.js';
 import { estimate_ln } from './tm_ln4k.js';
+import { extract_features as extract_features_331 } from './feature_extractor_331.js';
+import { analyze_primary_sr as analyze_primary_sr_331 } from './primary_sr_bridge_331.js';
+import { classify_family as classify_family_331 } from './classifier_331.js';
+import { analyze_beatmap_isor as analyze_beatmap_isor_331 } from './isor_engine_331.js';
 
 // total_maniaset addition (not in DanOverlay 3.1.0): which 7K dan model _analyze_map_impl_inner
 // uses — "danoverlay" (original mapping, the default) or "total_maniaset" (tm_7k.js).
@@ -52,6 +56,20 @@ export let LN_MODEL = 'danoverlay';
 export function set_ln_model(name) {
   LN_MODEL = String(name || '').toLowerCase() === 'total_maniaset' ? 'total_maniaset' : 'danoverlay';
 }
+
+// total_maniaset addition: which DanOverlay the 4K "isor" engine follows — "2.3.5" (this port as it was,
+// the default) or "3.3.1" (DanOverlay 3.3.1: its ISOR for 4K up to 18% LN, its legacy above; *_331.js).
+// 7K charts stay as in 2.3.5 either way.
+export let ENGINE_VERSION = '2.3.5';
+
+export function set_engine_version(name) {
+  ENGINE_VERSION = String(name || '').trim() === '3.3.1' ? '3.3.1' : '2.3.5';
+}
+
+const _v331 = () => ENGINE_VERSION === '3.3.1';
+const _extract_features = (parsed) => (_v331() ? extract_features_331 : extract_features)(parsed);
+const _analyze_primary_sr = (...a) => (_v331() ? analyze_primary_sr_331 : analyze_primary_sr)(...a);
+const _classify_family = (...a) => (_v331() ? classify_family_331 : classify_family)(...a);
 
 /**
  * ln_course with total_maniaset's LN Course model (tm_ln4k.js) in place of DanOverlay's estimate;
@@ -328,12 +346,12 @@ export function _compute_primary_rank_result(osu_path, mod = 'NM', strict_domain
       };
     }
 
-    features = extract_features(parsed);
+    features = _extract_features(parsed);
   }
 
   features = _augment_features_with_msd(features, mina_result);
 
-  const sr_result = analyze_primary_sr(osu_path, mod, rate);
+  const sr_result = _analyze_primary_sr(osu_path, mod, rate);
   if (!py.truthy(py.get(sr_result, 'success', false))) {
     return {
       error: `primary_sr_error: ${pyStr(py.get(sr_result, 'error'))}`,
@@ -359,10 +377,10 @@ export function _compute_primary_rank_result(osu_path, mod = 'NM', strict_domain
   if (_sr_gate < 7.0) {
     classification = classify_from_parsed(parsed);
     if (lt(py.get(classification, 'confidence', 0.0), 0.1)) {
-      classification = classify_family(sr_result, features, domain);
+      classification = _classify_family(sr_result, features, domain);
     }
   } else {
-    classification = classify_family(sr_result, features, domain);
+    classification = _classify_family(sr_result, features, domain);
   }
   const rank = compute_rank(sr_result, features, classification, domain,
     orv(py.get(orv(mina_result, {}), 'skillsets'), {}));
@@ -628,7 +646,19 @@ export function _analyze_map_isor(osu_path, mod = 'NM', strict_domain = false, r
 
   // 7K charts and charts routed to LN Course use the legacy implementation.
   const _ln_route = pyStr(orv(py.get(domain, 'ln_route', 'rice'), 'rice'));
-  if (py.truthy(py.get(domain, 'is_7k')) || _ln_route === 'ln') {
+  if (_v331()) {
+    // DanOverlay 3.3.1: 7K and 4K over 18% LN → legacy
+    const _ln_ratio = py.float(orv(py.get(domain, 'ln_ratio', 0.0), 0.0));
+    if (py.truthy(py.get(domain, 'is_7k')) || _ln_ratio > 0.18) {
+      const res = _analyze_map_impl_inner(osu_path, mod, strict_domain, rate);
+      if (isDict(res)) {
+        res.engine = 'legacy';
+        res.engine_requested = 'isor';
+        res.isor_delegated_reason = py.truthy(py.get(domain, 'is_7k')) ? '7k_out_of_scope' : 'ln_ratio>0.18';
+      }
+      return res;
+    }
+  } else if (py.truthy(py.get(domain, 'is_7k')) || _ln_route === 'ln') {
     const res = _analyze_map_impl_inner(osu_path, mod, strict_domain, rate);
     if (isDict(res)) res.engine = 'isor';
     return res;
@@ -638,7 +668,7 @@ export function _analyze_map_isor(osu_path, mod = 'NM', strict_domain = false, r
   const [engine_path, is_temp] = _ensure_osu_path_for_c_engines(osu_path, parsed);
   let raw_isor;
   try {
-    raw_isor = analyze_beatmap_isor(engine_path, mod, rate, parsed, domain);
+    raw_isor = (_v331() ? analyze_beatmap_isor_331 : analyze_beatmap_isor)(engine_path, mod, rate, parsed, domain);
     if (!py.truthy(raw_isor) || py.truthy(py.get(raw_isor, 'error'))) {
       return _error_payload(py.truthy(raw_isor) ? py.get(raw_isor, 'error') : 'isor_analysis_failed');
     }
@@ -649,7 +679,7 @@ export function _analyze_map_isor(osu_path, mod = 'NM', strict_domain = false, r
   }
 
   const _feat = py.get(raw_isor, 'features');
-  const features = py.truthy(_feat) ? _feat : extract_features(parsed);
+  const features = py.truthy(_feat) ? _feat : _extract_features(parsed);
   const msd_res = orv(py.get(raw_isor, 'msd'), {});
   const sunny_strains = orv(py.get(raw_isor, 'sunny_strains'), {});
   const raw_sr = py.float(orv(py.get(raw_isor, 'raw_sr', 0.0), 0.0));
@@ -881,6 +911,7 @@ export function _analyze_map_impl(osu_path, mod = 'NM', strict_domain = false, r
     pyStr(engine).toLowerCase(),
     SEVEN_K_MODEL,
     LN_MODEL,
+    ENGINE_VERSION,
   ]);
   const _hit = _impl_cache.get(_key);
   if (!isNone(_hit)) return py.deepcopy(_hit);
@@ -1058,7 +1089,7 @@ export function _analyze_map_impl_inner(osu_path, mod = 'NM', strict_domain = fa
     return _finish_7k(parsed, domain, mod, rate, sr, algo_res, tier_order, best_idx, dp_7k, beyond, null);
   }
 
-  const features = extract_features(parsed);
+  const features = _extract_features(parsed);
   // .sm/.ssc charts are converted to a temporary .osu (removed in `finally` below).
   const [engine_path, is_temp] = _ensure_osu_path_for_c_engines(osu_path, parsed);
 

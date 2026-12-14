@@ -507,10 +507,12 @@
         "uniqueID": "danEngine",
         "type": "options",
         "title": "4K 계산 엔진",
-        "description": "2.3.5+MMA 평균: 가장 정확 (기본) · 2.3.5: DanOverlay 원본 · MMA: ManiaMapAnalyser",
+        "description": "version+MMA 평균: 가장 정확 (기본) · version: DanOverlay 원본 · MMA: ManiaMapAnalyser",
         "options": [
             "2.3.5+MMA 평균",
             "2.3.5",
+            "3.3.1+MMA 평균",
+            "3.3.1",
             "MMA"
         ],
         "value": "2.3.5+MMA 평균"

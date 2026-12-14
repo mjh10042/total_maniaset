@@ -286,7 +286,7 @@
     // engine is left out (too far off on the official courses); 7K / LN Course give the same either way.
     let activeEngine = 'legacy';
     // "4K 계산 엔진": "average" of DanOverlay 2.3.5 and ManiaMapAnalyser (default), "legacy" or "mma"
-    // (shared/engine/mma_bridge.js)
+    // (shared/engine/mma_bridge.js); "v331avg" / "v331": the same with DanOverlay 3.3.1 (its ISOR engine)
     let rcMode = 'average';
     // total_maniaset addition: 7K dan model ("total_maniaset" = calibrated on the official 7K dan
     // courses, "danoverlay" = DanOverlay 3.1.0's mapping) — see shared/engine/tm_7k.js
@@ -388,9 +388,11 @@
         const path = /\.osu$/i.test(mi.path) ? mi.path : `${mapKey(mi).replace(/[:\\/]/g, '_')}.osu`;
         // LN Course: total_maniaset's model (averaged with ManiaMapAnalyser by the worker) unless
         // "4K 계산 엔진" is DanOverlay 2.3.5 alone
-        const lnModel = rc === 'legacy' ? 'danoverlay' : 'total_maniaset';
+        const lnModel = rc === 'legacy' || rc === 'v331' ? 'danoverlay' : 'total_maniaset';
+        const v331 = rc === 'v331' || rc === 'v331avg';
         const r = await runJob({
-          path, md5: mi.md5, mod, rate: mi.mod_speed, engine, difficulty: mi.version || '',
+          path, md5: mi.md5, mod, rate: mi.mod_speed, engine: v331 ? 'isor' : engine, version: v331 ? '3.3.1' : '2.3.5',
+          difficulty: mi.version || '',
           srOfficial: mi.sr_official, modLabel: mi.mod_label, sevenK: model7k, lnModel, rc, classic: !!mi.classic,
         }, bytes.buffer);
         if (currentToken !== token) return; // stale result: dropped, not cached
@@ -534,14 +536,17 @@
 
     /**
      * "4K 계산 엔진" → rc mode, re-analysing the current map on change: "2.3.5+MMA 평균" → average
-     * (also for anything unknown, e.g. an old "ISOR" value), "2.3.5" / "Legacy" → legacy, "MMA" → mma.
-     * The DanOverlay engine itself is always "legacy" (= DanOverlay 2.3.5).
+     * (also for anything unknown, e.g. an old "ISOR" value), "2.3.5" / "Legacy" → legacy, "MMA" → mma,
+     * "3.3.1+MMA 평균" → v331avg, "3.3.1" → v331. The DanOverlay engine is "legacy" (= DanOverlay 2.3.5),
+     * or DanOverlay 3.3.1's "isor" for v331 / v331avg.
      */
     function setEngine(name) {
       const s = String(name || '').toLowerCase();
       const hasMma = s.includes('mma');
+      const has331 = s.includes('3.3.1');
       const hasLegacy = s.includes('2.3.5') || s.includes('legacy');
-      const rc = hasMma && !hasLegacy ? 'mma' : hasLegacy && !hasMma ? 'legacy' : 'average';
+      const rc = has331 ? (hasMma ? 'v331avg' : 'v331')
+        : hasMma && !hasLegacy ? 'mma' : hasLegacy && !hasMma ? 'legacy' : 'average';
       const changed = rc !== rcMode;
       rcMode = rc;
       if (changed && pendingMap !== null) onMapChanged(pendingMap);

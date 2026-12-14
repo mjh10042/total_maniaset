@@ -9,6 +9,7 @@
 //
 // rc "average" / "mma" (total_maniaset's "4K 계산 엔진"): 4K rice charts also go through
 // ManiaMapAnalyser (mma_bridge.js), which rewrites the payload's Reform fields; "legacy" = DanOverlay only.
+// "v331avg" / "v331": the same as "average" / "legacy" with DanOverlay 3.3.1 (job version "3.3.1", engine "isor").
 //
 // total_maniaset's dan per section (the top folder's page, shared/tm-sections.js) sends
 //   → { type: 'sections', id, text, mod, rate, engine, difficulty, modLabel, sevenK, lnModel, rc, classic }
@@ -65,7 +66,7 @@ self.onmessage = async (event) => {
   }
   const t0 = performance.now();
   try {
-    const mma = job.rc === 'average' || job.rc === 'mma';
+    const mma = job.rc === 'average' || job.rc === 'mma' || job.rc === 'v331avg';
     let payload;
     if (job.type === 'sections') {
       const { runSectionsJob } = await import('./sections.js');

@@ -1,6 +1,6 @@
 Usecase: Ingame Overlay, OBS Overlay
 Name: total_maniaset
-Version: 1.0.0
+Version: 1.0.1
 Author: kimlachal
 CompatibleWith: Tosu
 Resolution: 680x301
