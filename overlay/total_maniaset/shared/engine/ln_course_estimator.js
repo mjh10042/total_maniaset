@@ -9,7 +9,7 @@
 // Stage order (weakest → strongest):
 //     1st, 2nd, 3rd, 4th, 5th, 6th, 7th, 8th, 9th, 10th,
 //     Yoake, Yuugure, Yoru, Yami, Yume, Yokaze
-//     (total_maniaset: then 17th, 18th, … numbered, where DanOverlay had a "Beyond" Yokaze)
+//     (total_maniaset: then 17th, 18th, … numbered; DanOverlay has one "Beyond" Yokaze)
 // LN families (4 subfamilies, Stage 1–4 of LN Dan Courses v2):
 //     allround, jack_technical, inverse, speed_density
 // dp_ln: 1.0 (1st) → 16.0 (Yokaze)
@@ -193,9 +193,8 @@ export function _sr_to_dp(sr, family_key = 'global') {
 
 /**
  * Map a dp float (1.0-16.0+) to the stage key: dp ∈ [1.0, 2.0) → 1st, [2.0, 3.0) → 2nd, …
- * total_maniaset: past Yokaze the stages go on by number, dp 17.x → "17th", 18.x → "18th", … (2026-11-11,
- * the user: "여기서부터는 일단 숫자에 맞추는 게 맞을 거 같아 (17, 18, 19, 20 이런식으로)"); DanOverlay had one
- * "Beyond" Yokaze above 16.99.
+ * total_maniaset: past Yokaze the stages go on by number, dp 17.x → "17th", 18.x → "18th", …
+ * (DanOverlay: one "Beyond" Yokaze above 16.99).
  */
 export function _dp_to_stage_key(dp) {
   const n = py.int(dp);
@@ -339,7 +338,7 @@ export class LnCourseResult {
  * custom-rate interpolation to refresh the stage/label fields).
  */
 export function fields_from_dp(dp) {
-  const beyond = false; // past Yokaze: numbered stages (_dp_to_stage_key), no "Beyond" any more
+  const beyond = false; // past Yokaze: numbered stages (_dp_to_stage_key)
   dp = py.max2(1.0, dp);
   const stage_key = _dp_to_stage_key(dp);
   return {

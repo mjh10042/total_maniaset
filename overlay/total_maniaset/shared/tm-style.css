@@ -1,7 +1,7 @@
 /* total_maniaset — styles for every module.
- * The judgement bar and the hitcount Box look are total_maniaset's own rules (rewritten 2026-11-16), drawing what
- * breadles' Custom Hit Error Bar and 2ky's hitcount drew. The dan panel's Card look follows DanOverlay 3.1.0's
- * "Modern" skin (web/style.css; DanOverlay: MIT, Copyright (c) 2026 8DOUL — see LICENSE), scoped to its root.
+ * The judgement bar and the hitcount Box look are total_maniaset's own rules, drawing what breadles' Custom Hit
+ * Error Bar and 2ky's hitcount drew. The dan panel's Card look follows DanOverlay 3.1.0's "Modern" skin
+ * (web/style.css; DanOverlay: MIT, Copyright (c) 2026 8DOUL — see LICENSE), scoped to its root.
  */
 
 html,
@@ -20,11 +20,10 @@ body.tm-preview {
 /* ════════════════════════════════════════════════════════════════════
    judgement (hiterror/) — the hit error bar
    ════════════════════════════════════════════════════════════════════
-   total_maniaset's own rules (MIT; rewritten 2026-11-16 so that nothing of the GPL-3.0 breadles bar's CSS is
-   left). It looks as the user's breadles bar did: same settings, 1 ms = 2 px. A column of two rows: the arrow,
-   and the line's box, where three layers share one centre, back to front — the timing windows, the ticks and the
-   centre line. tm-hiterror.js sets the custom properties from the settings and moves the arrow and the ticks
-   with inline transforms. */
+   total_maniaset's own rules (MIT; nothing of the GPL-3.0 breadles bar's CSS), looking as breadles' bar does:
+   same settings, 1 ms = 2 px. A column of two rows: the arrow, and the line's box, where three layers share one
+   centre, back to front — the timing windows, the ticks and the centre line. tm-hiterror.js sets the custom
+   properties from the settings and moves the arrow and the ticks with inline transforms. */
 .tm-he {
   /* colours by judgement: MAX, 300, 200, 100, 50, miss */
   --color-300g: #ffffff;
@@ -157,11 +156,10 @@ body.tm-preview {
 }
 
 /* judgement+ (hiterror-plus/): Etterna-like additions on the line (as wide as the timing windows). The row on
-   top, centred over the line ("가운데로 맞춰줘", 2026-10-27; a row wider than the line runs past both its ends
-   evenly): this play's accuracy and score; in the arrow's row the see-through time bar at the right end, never
-   closer than 60px to the middle where the arrow moves. The row is one text line tall, so 34px text + arrow 25 +
-   bar 60 still fit the page's 120px tall box (623x120 by default). Sizes are set on the bar's root. (judgement+vs and its rules were
-   removed on 2026-11-02.) */
+   top, centred over the line (a row wider than the line runs past both its ends evenly): this play's accuracy and
+   score; in the arrow's row the see-through time bar at the right end, never closer than 60px to the middle where
+   the arrow moves. The row is one text line tall, so 34px text + arrow 25 + bar 60 still fit the page's 120px tall
+   box (623x120 by default). Sizes are set on the bar's root. */
 .tm-he {
   --hp-text: 34px;
   --hp-time-width: 240px;
@@ -231,13 +229,13 @@ body.tm-preview {
 /* ════════════════════════════════════════════════════════════════════
    hitcount — Box look
    ════════════════════════════════════════════════════════════════════
-   total_maniaset's own rules (MIT; rewritten 2026-11-16, nothing of 2ky's hitcount CSS left), drawing the box
-   2ky's hitcount drew: a 200 × 270 dark box, the judgement names down its left in their colours, the counts
-   down its right on 35 px rows (rolling digits: HubSpot Odometer), the judgement ratio as a thin bar at its
-   foot. tm-hitcount.js sets the colours (--hc-*) and the bar widths. */
+   total_maniaset's own rules (MIT; nothing of 2ky's hitcount CSS), drawing the box 2ky's hitcount drew: a
+   200 × 270 dark box, the judgement names down its left in their colours, the counts down its right on 35 px
+   rows (rolling digits: HubSpot Odometer), the judgement ratio as a thin bar at its foot. tm-hitcount.js sets
+   the colours (--hc-*) and the bar widths. */
 /* free fonts (SIL Open Font License 1.1, shared/fonts/OFL-*.txt), in place of Google Sans Bold, MADE TOMMY and
-   Century Gothic, which may not be passed on (2026-11-16): Google Sans Flex at 700, the open release of Google
-   Sans; Outfit, the nearest to MADE TOMMY of the ones compared (the user's pick) */
+   Century Gothic, which may not be passed on: Google Sans Flex at 700, the open release of Google Sans; Outfit,
+   close to MADE TOMMY */
 @font-face {
   font-family: "Google Sans Flex Bold";
   src: url("fonts/GoogleSansFlex-Bold.ttf");
@@ -321,8 +319,7 @@ body.tm-preview {
   white-space: nowrap;
 }
 
-/* the rolling digits keep the face they have always shown: Helvetica or the system's stand-in ("GothicB" was named
-   here once but never loaded) */
+/* the rolling digits: Helvetica or the system's stand-in */
 .tm-hc .odometer.odometer-auto-theme {
   font-family: Helvetica, sans-serif !important;
 }
@@ -413,7 +410,7 @@ body.tm-preview {
   font-size: 31px;
 }
 
-/* PR · GR · GD · BD: fast count left of the number, late count right (tm-hitcount.js onPrecise);
+/* PR · GR · GD · BD · MS: fast count left of the number, late count right (tm-hitcount.js _fastLate);
    the number stays centred in the column like the other rows */
 .tm-hcc .hcc-vrow {
   display: grid;
@@ -425,7 +422,7 @@ body.tm-preview {
 
 .tm-hcc .hcc-fast,
 .tm-hcc .hcc-late {
-  font-size: var(--hc-fl-size, 18px); /* setting hc_fastLateSize */
+  font-size: var(--hc-fl-size, 18px); /* setting hcFastLateSize */
   letter-spacing: 0.5px;
 }
 
@@ -1273,13 +1270,20 @@ body.tm-preview {
   gap: 28px;
 }
 
-/* family · time */
+/* family · LIVE · time: LIVE in the middle of the row whatever the sides' widths; 1fr keeps each side at least
+   its own width, so nothing overlaps */
 .tm-danl .dl-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   font-size: 18px;
   letter-spacing: 1.6px;
   margin-bottom: 4px;
 }
+
+.tm-danl .dl-top .chart-family { grid-column: 1; justify-self: start; }
+.tm-danl .dl-top .dan-perf { grid-column: 2; }
+.tm-danl .dl-top .map-duration { grid-column: 3; justify-self: end; }
 
 .tm-danl .chart-family {
   text-transform: uppercase;
@@ -1471,8 +1475,8 @@ body.tm-preview {
   font-size: 18px;
 }
 
-/* left: the DP row, and under it the song "artist - title [version]" (the user, 2026-10-25: the bottom left
-   was empty) on the pp line's baseline; a title too long for the room scrolls, as in the Card look */
+/* left: the DP row, and under it the song "artist - title [version]" on the pp line's baseline; a title too
+   long for the room scrolls, as in the Card look */
 .tm-danl .dl-left {
   display: flex;
   flex-direction: column;
@@ -1558,7 +1562,7 @@ body.tm-preview {
 
 .tm-danl .intensity-slot {
   position: relative;
-  width: 120px; /* 150 → 120: room for the 17 px stats (a BPM range + 4-digit pp still fits) */
+  width: 120px; /* room for the 17 px stats (a BPM range + 4-digit pp still fits) */
   height: 12px;
 }
 
@@ -1592,7 +1596,7 @@ body.tm-preview {
   box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
 }
 
-/* SR · OD · BPM over pp, right-aligned (one line ran past the panel once pp was added) */
+/* SR · OD · BPM over pp, right-aligned (on one line they would run past the panel) */
 .tm-danl .map-stats-row {
   display: flex;
   flex-direction: column;
@@ -1663,10 +1667,8 @@ body.tm-preview {
    Dan course per song (tm-course.js; the top folder's page)
    ════════════════════════════════════════════════════════════════════ */
 /* as wide as its box (the in-game overlay's, an OBS source's) less 6px, so the right-aligned accuracy keeps its
-   shadow, at most 720px: the default box (metadata, 680x301) leaves no text cut — a hybrid 7K chart's
-   "HY Beyond Stellium" in the narrow live cells needs a 670px panel, the longest course song with "100.00%" 500px
-   (2026-11-02, the user: "기본 세팅에서 글씨가 안 짤릴 정도로"); it was a fixed 460px, which cut "Beyond Stellium"
-   there whatever the box. A narrower box narrows it (ellipses again). */
+   shadow, at most 720px: the default box (metadata, 680x301) cuts no text (a hybrid 7K chart's "HY Beyond
+   Stellium" in the narrow live cells needs 670px). A narrower box narrows it (ellipses again). */
 .tm-course {
   width: min(calc(100% - 6px), 720px); /* 100% of the body, not 100vw: the page may be zoomed (TM.zoomPage) */
   font-family: "Google Sans Flex Bold", "Outfit", "Malgun Gothic", sans-serif;
@@ -1769,8 +1771,8 @@ body.tm-preview {
   font-style: normal;
 }
 
-/* a name too long for its box moves, as the dan panel's song line (TM.marquee in tm-core.js; the user,
-   2026-11-06: "단 측정기에 있는 그런식으로 움직이게"): the course's name, its songs, a map's "artist - title" */
+/* a name too long for its box moves, as the dan panel's song line (TM.marquee in tm-core.js): the course's name,
+   its songs, a map's "artist - title" */
 .tm-course .tm-marquee {
   text-overflow: clip;
 }
@@ -1865,8 +1867,7 @@ body.tm-preview {
   color: var(--sec-peak, #b9a6ff);
 }
 
-/* a momentary peak (a second a dan or more over both sides of it): its own row in its colour (no "↑" since
-   2026-11-11) */
+/* a momentary peak (a second a dan or more over both sides of it): its own row in its colour */
 .tm-sections .tc-song.is-spike .tc-time,
 .tm-sections .tc-song.is-spike .tc-dan {
   color: var(--sec-spike, #ff7a8c);
@@ -1890,8 +1891,7 @@ body.tm-preview {
   text-overflow: ellipsis;
 }
 
-/* in a play, in place of the list: the predicted dan n s ago, now and n s ahead (secCellSpan, 3 by default; the
-   user, 2026-10-28: "1초로 하고 가사 대신에 양쪽에 -3초, +3초 … 가운데는 실시간 난이도 예측") */
+/* in a play, in place of the list: the predicted dan n s ago, now and n s ahead (secCellSpan, 3 by default) */
 .tm-sections .tc-live {
   display: none;
   grid-template-columns: 1fr 1.5fr 1fr;
@@ -1904,7 +1904,7 @@ body.tm-preview {
   display: grid;
 }
 
-/* the "now" cell alone, over the whole width (secNowOnly; the user, 2026-11-12: "now (지금)만 원하는 경우도 있음") */
+/* the "now" cell alone, over the whole width (secNowOnly) */
 .tm-sections.is-now-only .tc-live {
   grid-template-columns: 1fr;
 }
@@ -1981,8 +1981,7 @@ body.tm-preview {
   color: rgba(255, 255, 255, 0.5);
 }
 
-/* a hybrid's dan of its other notes, smaller: under the main dan in a live cell, beside it in a row (the
-   user: "주 노트는 글자가 크게, 서브 노트는 밑에 두고 글자를 상대적으로 작게") */
+/* a hybrid's dan of its other notes, smaller: under the main dan in a live cell, beside it in a row */
 .tm-sections .tc-second {
   color: rgba(255, 255, 255, 0.7);
 }
@@ -2058,7 +2057,7 @@ body.tm-preview {
   display: none;
 }
 
-/* a miss never pressed ("SLOW", no ms) with "둘 다": the word as big as with the word alone */
+/* a miss never pressed ("SLOW", no ms) in the both mode: the word as big as with the word alone */
 .tm-fastslow.no-ms .fs-word {
   font-size: 56px;
 }
@@ -2077,13 +2076,13 @@ body.tm-preview {
   font-size: 56px;
 }
 
-/* lazer's decimals (fsDecimals), as big as the whole ms (the user, 2026-11-15: "소수점도 그냥 동일한 글씨크기로") */
+/* lazer's decimals (fsDecimals), as big as the whole ms */
 .tm-fastslow .fs-frac {
   font-size: 56px;
   margin-left: -4px; /* the line's gap is for the unit */
 }
 
-/* "ms" (22 px at first; the user, 2026-11-15: "ms 글씨 크기를 키워주고") */
+/* "ms" */
 .tm-fastslow .fs-unit {
   font-size: 36px;
   opacity: 0.8;

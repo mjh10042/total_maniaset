@@ -285,7 +285,7 @@
     // total_maniaset: always DanOverlay's "legacy" engine (= DanOverlay 2.3.5) — 3.1.0's default ISOR
     // engine is left out (too far off on the official courses); 7K / LN Course give the same either way.
     let activeEngine = 'legacy';
-    // "4K 계산 엔진": "average" of DanOverlay 2.3.5 and ManiaMapAnalyser (default), "legacy" or "mma"
+    // danEngine setting: "average" of DanOverlay 2.3.5 and ManiaMapAnalyser (default), "legacy" or "mma"
     // (shared/engine/mma_bridge.js); "v331avg" / "v331": the same with DanOverlay 3.3.1 (its ISOR engine)
     let rcMode = 'average';
     // total_maniaset addition: 7K dan model ("total_maniaset" = calibrated on the official 7K dan
@@ -387,7 +387,7 @@
         // the engine tells .osu from other chart files by the extension
         const path = /\.osu$/i.test(mi.path) ? mi.path : `${mapKey(mi).replace(/[:\\/]/g, '_')}.osu`;
         // LN Course: total_maniaset's model (averaged with ManiaMapAnalyser by the worker) unless
-        // "4K 계산 엔진" is DanOverlay 2.3.5 alone
+        // danEngine is a DanOverlay engine alone (legacy / v331)
         const lnModel = rc === 'legacy' || rc === 'v331' ? 'danoverlay' : 'total_maniaset';
         const v331 = rc === 'v331' || rc === 'v331avg';
         const r = await runJob({
@@ -535,10 +535,9 @@
     }
 
     /**
-     * "4K 계산 엔진" → rc mode, re-analysing the current map on change: "2.3.5+MMA 평균" → average
-     * (also for anything unknown, e.g. an old "ISOR" value), "2.3.5" / "Legacy" → legacy, "MMA" → mma,
-     * "3.3.1+MMA 평균" → v331avg, "3.3.1" → v331. The DanOverlay engine is "legacy" (= DanOverlay 2.3.5),
-     * or DanOverlay 3.3.1's "isor" for v331 / v331avg.
+     * danEngine setting → rc mode, re-analysing the current map on change: "3.3.1" → v331 (with "MMA": v331avg);
+     * "MMA" alone → mma; "2.3.5" / "Legacy" alone → legacy; both, or anything unknown → average. The DanOverlay
+     * engine is "legacy" (= DanOverlay 2.3.5), or DanOverlay 3.3.1's "isor" for v331 / v331avg.
      */
     function setEngine(name) {
       const s = String(name || '').toLowerCase();

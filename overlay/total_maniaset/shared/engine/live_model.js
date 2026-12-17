@@ -1,16 +1,6 @@
-// live_model.js — total_maniaset's live dan from Sunny SR's parts, moment by moment (2026-10-28). Used for how a
-// 4K LN row moves inside its section (sections.js timelineOf); the sections' dans stay the dan panel's engine.
-//
-// Asked for: the section dans were the dan panel's engine, made for whole maps, run over each part looped to a
-// minute. Looped, a 12-15 s burst is a minute of it without a rest and reads high (Break ~ Gamma ~: Delta Mid on
-// a Gamma Mid-High map); pinned to the map's dan, a map's hardest parts read as the map (Sakazuki [Kyomu]'s last
-// part: Gamma Mid-Low, "미드로우면 너무 내려치기"). The user: "모델을 따로 써야 하는 거 같은데 이건 / 그러니까
-// 제대로 표현을 못한다 이거", then "밀도 + 직전 부담" (the density of the moment and the load just before it),
-// for all of 4K, LN labels for reference only, on "4키는 2000개 정도 … 7키는 1000개 정도".
-// On those 3000 maps Sunny's graph alone missed the maps' dans by 0.61 (rice; the engine 0.39 on labels), 0.47
-// (LN), 0.75 (7K); the load just before (an exponential mean over the last 20-40 s) took off 0.01-0.03; and as
-// the live display it flickered and read hard parts low. With Sunny's parts as pattern terms ("Sunny 모델을 더
-// 다듬기"): rice 0.55, LN 0.36, 7K 0.59. Then "LN만 Sunny 성분으로" — what is used here.
+// live_model.js — total_maniaset's live dan from Sunny SR's parts, moment by moment. Used for how a 4K LN row
+// moves inside its section (sections.js timelineOf); the sections' dans stay the dan panel's engine, which is
+// made for whole maps and reads a short burst looped to a minute too high.
 //
 // The moment: Sunny SR's strength graph from ManiaMapAnalyser's port (long notes' bodies and releases in, which
 // the dan engine's sr_core leaves out), step by step on the map's clock.
@@ -89,18 +79,15 @@ export function signalsOf(chart, text, rate = 1, step = 250, classic = false, pa
   return { step, m, ...sub, heads, rows, jacks, tails, lnHeads, held, star, rate: k };
 }
 
-// The LN Course dp of a moment from Sunny's parts (2026-10-28, the user: "LN만 Sunny 성분으로"): a ridge fit
-// over 335 4K LN maps of the dan panel's LN Course dans on a map's strong part (the 90 % point of m as x = ln m,
-// and the means of the parts over its strongest 20 % of busy time), the features standardized: x, ln(J+1),
-// ln(X+1), ln(P+1), A, ln(R+1), ln(C+1), x². Cross-validated 0.36 LN dans off against 0.48 for m alone (and for
-// rice only 0.61 → 0.55, so rice keeps the sections' strain moves). Releases add nothing past P (its LN bodies).
+// The LN Course dp of a moment from Sunny's parts: a ridge fit to the dan panel's LN Course dans of 4K LN maps.
+// Features, standardized by mu / sd, in this order: x = ln m, ln(J+1), ln(X+1), ln(P+1), A, ln(R+1), ln(C+1), x².
 const LN_FIT = {
   mu: [1.96707, 3.02965, 2.00391, 3.26011, 0.9479, 1.55833, 2.97151, 3.90555],
   sd: [0.19022, 0.43543, 0.38858, 0.15773, 0.04264, 0.12375, 0.29447, 0.73457],
   beta: [0.23229, 0.75522, -0.40514, 0.63933, -0.10113, 0.00143, 0.33834, 1.92207],
   b0: 11.02626,
 };
-// the same for the Reform dp of 4K rice (1469 maps: 552 practice-pack labels, the rest the dan panel's dans)
+// the same for the Reform dp of 4K rice
 const RICE_FIT = {
   mu: [2.03724, 3.46597, 2.38784, 3.22483, 0.87971, 0.17763, 3.26683, 4.20331],
   sd: [0.23016, 0.33709, 0.29797, 0.21977, 0.06162, 0.19693, 0.22506, 0.82143],
@@ -136,8 +123,7 @@ function dpsOf(sig, fit, span) {
     const x = lg(sig.m[i]);
     const f = [x, lg(J[i] + 1), lg(X[i] + 1), lg(P[i] + 1), A[i], lg(R[i] + 1), lg(C[i] + 1), x * x];
     let v = b0;
-    // each feature within 3 spreads of the fit's maps (out there the fit only guesses: long notes held alone in
-    // a rice map gave dans in the thirties)
+    // each feature clamped to ±3 sd of the fit's maps: beyond that the fit only guesses (dans in the thirties)
     for (let k = 0; k < f.length; k++) v += Math.max(-3, Math.min(3, (f[k] - mu[k]) / sd[k])) * beta[k];
     out[i] = v;
   }

@@ -1,59 +1,22 @@
 // sections.js — total_maniaset's dan per section of a 4K or 7K chart (not in DanOverlay).
 //
-// Asked for on 2026-10-27 (a player, through the user): how many dans each part of a map is, for rice,
-// hybrid and LN alike. They had a 1-minute basis in mind, but songs change where they change (easy up to
-// 1:40 and hard after, density up and down), so the sections are found from the chart itself. The first
-// version cut only where Sunny SR's strain stepped; the user then: it "just splits", without telling the
-// highlights from the rest ("하이라이트 부분과 아닌 부분이 아니라 그냥 단순히 구간만 나눈 느낌"), kiai and
-// non-kiai and more, flexibly, as many things overlap ("유연하게 … 여러가지 상황이 겹쳐서"), and parts are
-// stressed by their patterns without kiai too ("키아이 없는 특정 구간이 강조된 패턴들도"). So now the
-// evidence is weighed together:
-// - where to cut: the bar lines (from the red lines' beat and meter; sections start on a bar), the rests,
-//   the kiai edges and the BPM changes. Each candidate scores how much the chart changes there: the 8 s
-//   before against the 8 s after, in Sunny SR's strain (the dan engine's own curve) and in the patterns
-//   (notes a second, notes a row, jacks, long notes), each in units of how much it varies over the map;
-//   a kiai edge, a rest, a BPM change and a phrase start (every 4th bar) add to it. The best cut first,
-//   sections 10 s or longer, 24 at most; inside a kiai part a cut needs three times the score, so a kiai
-//   part mostly stays whole. Then each cut moves, within 4 s, to the candidate where the chart changes most
-//   over 3 s (where the change starts), the weaker of two cuts left too close going.
-// - what a section is: "kiai" when kiai covers most of it (the mapper's highlight; 16 % of the 4K / 7K maps
-//   here have kiai, and their kiai parts are 1.43 times as dense as the rest), else "peak" (an inferred
-//   highlight) when its strain is among the strongest 35 % of the map's time and over the map's median, or
-//   its patterns stand far out from the map's at no less than usual strength (stressed parts without kiai,
-//   the user: "키아이 없는 특정 구간이 강조된 패턴들도").
+// The sections are found from the chart itself:
+// - where to cut: bar lines (from the red lines' beat and meter; sections start on a bar), rests, kiai edges
+//   and BPM changes. Each candidate scores how much the chart changes there (the window before against the
+//   window after, in Sunny SR's strain and in the patterns: notes a second, notes a row, jacks, long notes;
+//   each in units of its spread over the map), plus a bonus for a kiai edge, a rest, a BPM change or a phrase
+//   start (every 4th bar). Best cut first; inside a kiai part a cut needs kiaiInside times the score. Each cut
+//   then moves to the nearby candidate where the change starts; a section over maxLen is split again.
+// - what a section is: "kiai" when kiai covers most of it (the mapper's highlight), else "peak" (an inferred
+//   highlight) when its strain is among the map's strongest and over its median, or its patterns stand far
+//   out from the map's at no less than usual strength.
 // - each section is rated by the dan panel's engine over one minute of it (its notes repeated; a longer
-//   section as it is), the "1분 기준" first asked for, so that sections compare alike. The engine counts
-//   length (MinaCalc's stamina): the hardest 13.5 s of Shiawase ni Nareru Kakushi Command [Challenge]
-//   rates Alpha Low as it is, Beta 30 s, Gamma Low 60 s, Gamma Mid-High over the map's 3:46, while the map
-//   is Alpha Mid-High. Repeating every section over the whole map's length (the first way here) made such
-//   bursts read two dans over the map ("측정이 많이 엇나가는거 같은데?", the user).
-// - then the sections are set against the map's own dan (the dan panel's: the whole map rated the same way):
-//   on each dan scale all of them move by one step, so that the dan at a point of the map's time (time-
-//   weighted, from the easiest; 80 % for 4K rice and 7K, 75 % LN, 70 % hybrid: ANCHOR_Q) is the map's. The
-//   map's dan followed that point of its 1-minute section dans most steadily (first on 40 4K rice maps, 85 %,
-//   gap spread 0.56 dans against 0.86 at 70 % and 1.80 for the mean; again on 500 maps of all kinds with the
-//   sections as now): a map's dan stands for its harder parts. An even map gives every section the map's dan.
-//   A quarter of how far the engine's own 1-minute dan at that point is from the map's dan shows too (SHOW;
-//   2026-10-28): the hard parts of a map whose hard parts are short read a little over the map.
-// - testers, through the user (2026-10-27). Vaenus - Lazorbeamz (Evening) [I'M A' FIRIN' MAH LAZER!!] at 1.1x
-//   is a stamina map where almost nothing changes ("사실 달라질게 거의 없어서 / 스테이블 하게 안 나오면
-//   비상"): 23-24 notes a second all through at 1.0x, but its opening (a chordjack part, 20.9) and its end
-//   (22.0) read Beta High among Gamma ("여기는 또 왜 베타하이래", "끝부분도 근데 비슷하지않나"), and the
-//   sections were few ("구간을 디테일하게 못 잡는게 흠"). On Shiawase ni Nareru Kakushi Command [Challenge]
-//   (kimlachal) a calmer part read too low ("이런 부분이 더 높아야하지 않나 싶긴 한데"). The engine's
-//   1-minute ratings of equal parts scatter by about a third of a dan, and with the strain they spread
-//   Lazorbeamz's even body over 1.5 dans that players do not feel, so:
-//   - on each scale the section dans are pooled towards a line through them along the strain (fitted over
-//     the map, weighted by time): 30 % of a section's own rating stays (POOL), sections of one strength read
-//     alike;
-//   - a section within half a dan of the map's dan shows the map's dan, a farther one comes half a dan
-//     nearer (GATE): a map's hardest parts read as the map, its calmer ones lower;
-//   - a section longer than 24 s is split again at its best candidate inside (bars first), and equal
-//     neighbours are no longer joined, so an even map shows its even dans section by section.
-//   Lazorbeamz 1.1x went from Beta High / Gamma / Beta High to Gamma Low, then Gamma Mid-Low to the end
-//   (the map's); Shiawase's verses from 9th to 10th, its hardest parts Alpha Mid-High (the map's). Cutting
-//   every distance from the map's dan to 70 % as well lifted the verses a third of a dan more, but a 2nd-dan
-//   breakdown of a Delta map (Dion Timmer - Shiawase (VIP) [1.05x], 1:01) to 5th High; left out.
+//   section as it is), so that sections compare alike: the engine counts length (MinaCalc's stamina).
+// - then the sections are set against the map's own dan (the whole map rated the same way; see anchor): on
+//   each scale all of them move by one step so that the dan at a time-weighted point of them (ANCHOR_Q) is
+//   the map's, as a map's dan stands for its harder parts. The 1-minute ratings of equal parts scatter by
+//   about a third of a dan, so they are pooled towards a line through them along the strain (POOL), and a
+//   section within GATE of the map's dan shows the map's dan.
 //
 //   runSectionsJob({ text, rate, mod, modLabel, difficulty, sevenK, lnModel, rc, classic }, analyse)
 //     analyse(job, text) → the payload of one chart, as the worker makes it (engine + ManiaMapAnalyser)
@@ -61,13 +24,12 @@
 //     offset, whole } (from / to: the cuts, for telling where a play is; kind: 'kiai' | 'peak' | 'spike' | '',
 //     a timeline's also 'rest'; raw: each scale's own 1-minute dp; timeline: the dan second by second, for
 //     the play; offset and whole, the map's dans: for tests)
-//   job.cutOptions (tests): { window, min, max, cut, peakZ, oddD, noKiai } over the defaults below;
-//   job.dry (tests): sections without their dans; job.spikes === false (tests): no momentary peaks;
-//   job.step (tests): the timeline's step, a multiple of 100 ms (STEP by default); job.hold (tests): a move
-//   of the shown dan smaller than this many dans is not shown (HOLD by default); job.lnMoves 'actions' (tests):
-//   4K LN rows move by presses and releases as before, not by Sunny's parts; job.lnShrink (tests): how much of
-//   Sunny's LN move shows (LN_SHRINK by default); job.riceLevel 'off' (tests): 4K rice rows without Sunny's
-//   level; job.riceMix (tests): how much of it (RICE_MIX by default).
+//   Test-only job options: cutOptions { window, min, max, cut, peakZ, oddD, noKiai } over DEFAULTS; dry:
+//   sections without their dans; spikes === false: no momentary peaks; step: the timeline's step, a multiple
+//   of 100 ms (STEP); hold: a move of the shown dan smaller than this many dans is not shown (HOLD); lnMoves
+//   'actions': 4K LN rows move by presses and releases, not by Sunny's parts; lnShrink: how much of Sunny's LN
+//   move shows (LN_SHRINK); riceLevel 'off': 4K rice rows without Sunny's level; riceMix: how much of it
+//   (RICE_MIX); sustained === false: peaks not held to the sustained parts.
 import { analyze_primary_sr, _sr_cache, _mono_registry } from './primary_sr_bridge.js';
 import { signalsOf, lnDpsOf, riceDpsOf } from './live_model.js';
 import { _cache as _minaCache } from './minacalc_bridge.js';
@@ -78,43 +40,30 @@ import { fields_from_dp as celestialFields } from './celestial_estimator.js';
 import { fields_from_dp as signicialFields } from './signicial_estimator.js';
 import { fields_from_dp as shoegazerFields } from './shoegazer_estimator.js';
 
-// Tuned on 200 maps with kiai, the kiai hidden (scratch kiai_validate.mjs, 2026-10-27): the peaks found 63 %
-// of the kiai time and 64 % of their time was kiai (the first settings: 20 % and 70 %); a kiai edge lies a
-// median 2.7 s from a cut, 53 % within 3 s (5.3 s and 40 % before the cuts moved to where a change starts;
-// cuts at 0.6 and 8 s came closer, 1.5 s and 69 %, but cut FREEDOM DiVE [4K Another] into 21 sections, its
-// second kiai in four). 9 sections a map at the median.
+// how the sections are cut and marked (times in ms; tuned on test charts, the peaks checked against their kiai)
 const DEFAULTS = {
   window: 6000, // what a candidate cut compares: this long before against this long after
   min: 10000, // the shortest section
-  edge: 6000, // … but the last (an outro: Sakazuki [Kyomu]'s 7 s tail after its densest stretch, 1:38-1:50,
-  //            stayed in that section and pulled it down, "미드로우면 너무 내려치기"; allowed for the first too,
-  //            Lazorbeamz 1.1x's intro took in its opening, which fell from Gamma Low to Alpha High)
+  edge: 6000, // … but the last section may be this short (an outro stays apart from the part before it)
   maxLen: 24000, // a longer section is split again (at its best candidate inside)
   max: 40, // the most sections
   cut: 0.8, // the smallest score that cuts
-  kiaiInside: 3, // inside a kiai part a cut needs this many times that (a kiai part stays whole unless it
-  //               changes a lot: the user, "키아이 우선", with flexibility)
+  kiaiInside: 3, // inside a kiai part a cut needs this many times that: a kiai part mostly stays whole
   refine: 3000, // a cut then moves, within `near`, to the candidate where the chart changes most over this
   near: 4000,
-  top: 0.35, // a peak: its strain among the strongest 35 % of the map's time (kiai covers a median 35 %) …
+  top: 0.35, // a peak: its strain among the strongest 35 % of the map's time (about what kiai covers) …
   peakZ: 0.1, // … and this many spreads over the map's median
   oddD: 2.2, // or patterns this far from the map's (in spreads), at the median strain or more
   noKiai: false, // tests: as if the map had no kiai
   calm: true, // the calm stretches are sections of their own, as the quiet ones (false for tests: quiet only)
 };
 const REST_MS = 3000; // a rest this long is a candidate cut
-// a quiet stretch: no more than QUIET_HEADS notes struck within a second either side, REST_MS or longer, long notes
-// held through it or not; it is a section of its own (Dan ~ REFORM ~ Zeta Map Pack [Angel Dust ~ Zeta ~
-// (Marathon)], 1:10-1:19 between its songs: a few long notes held, in one section with the first song's last
-// 2 s, read Delta Mid-High while held and Kappa over the dense 2 s; the user: "이건 좀 이상하다고 생각하긴 해")
+// a quiet stretch: no more than QUIET_HEADS notes struck within a second either side, REST_MS or longer (long
+// notes may be held through it); a section of its own, so that it does not dilute the dense part beside it
 const QUIET_HEADS = 2;
 // … and so is a calm stretch: notes struck and released within a second either side no more than CALM_SHARE of
-// the map's busy count of them (its CALM_Q point over the chart), REST_MS or longer (LOVEHOLIC [Endless
-// Blessings 0.95x]: its intro of 3 notes a second, 4 s in one section with the chordstream of 30 after it,
-// showed 7th Mid, its moves held to MOVE_DOWN, and diluted that section to Gamma High where the map is Delta
-// Mid; testers, 2026-10-30: "어려운 파트 이전 쉬는 파트에서 예상보다 높게 측정", "초반에 예상보다 높은 난이도를
-// 측정을 제대로 못하는", "초반도 델로우나 감마가 뜰 그런 건 아니긴 하거든요"). job.cutOptions { calm: false } for
-// tests: quiet only
+// the map's busy count of them (its CALM_Q point over the chart), REST_MS or longer (a sparse intro in one
+// section with the dense part after it would read high and dilute that part)
 const CALM_SHARE = 0.25;
 const CALM_Q = 0.8;
 const MERGE_MS = 3000; // stretches closer than this are one
@@ -124,12 +73,8 @@ const FLOOR = { strain: 0.3, density: 1, chord: 0.15, jack: 0.05, ln: 0.05 }; //
 const BONUS = { kiai: 2.5, rest: 3, bpm: 1, phrase: 0.3 };
 const PATTERN = ['density', 'chord', 'jack', 'ln'];
 const REF_MS = 60000; // a section is rated over this much of it (repeated), or as it is when longer
-// the map's own dan sits at this time-weighted point of its sections' dans (from the easiest), by the
-// chart: where on 500 maps (2026-10-28, the user: "한 500개 정도 돌리면 될 거 같아") the map's dan followed
-// its 1-minute section dans most steadily. 4K rice 0.8 (gap spread 0.46 dans, as 0.85; 0.7: 0.60), hybrid
-// (15-50 % long notes) 0.7 (0.54; 0.85: 0.62), LN (50 % or more) 0.75 (Reform 0.53, LN Course 0.63; 0.85:
-// 0.58, 0.68), 7K 0.8 (0.50; 0.85: 0.65). The 0.85 of before (40 rice maps, longer sections) had put the
-// hybrid, LN and 7K sections 0.3-0.5 dans low (the user: "하브,롱놋 등이 과소평가가 될 수도").
+// the map's own dan sits at this time-weighted point of its sections' dans (from the easiest), by the kind of
+// chart (tuned on test charts): 4K rice, hybrid (15-50 % long notes), LN (50 % or more), 7K
 const ANCHOR_Q = { rice: 0.8, hybrid: 0.7, ln: 0.75, k7: 0.8 };
 const anchorQ = (chart) => {
   if (chart.keys === 7) return ANCHOR_Q.k7;
@@ -144,8 +89,7 @@ const SHOW = 0.25; // how much of the engine's own 1-minute dan over (or under) 
 const SPIKE = 1.0; // a momentary peak shows when it stands this many dans over both sides of it and over the rest of its section
 const SCRAP = 2000; // a piece of a section's rest shorter than this beside a peak is shown with the peak
 // a peak lasting BRIEF s or less (on the real clock) rises at most BRIEF_RISE dans over its rest; all of its rise
-// from BRIEF + BRIEF_RAMP s (the user, 2026-10-28: "순간(↑) 값 의 경우 저게 1초 이상 지속되지 않는 이상은 난이도가
-// 너무 급격하게 변하지 않는 게 맞는 거 같아 (물론 조금 오를 수는 있어도)")
+// from BRIEF + BRIEF_RAMP s
 const BRIEF = 1.0;
 const BRIEF_RAMP = 0.5;
 const BRIEF_RISE = 0.5;
@@ -153,29 +97,19 @@ const BRIEF_RISE = 0.5;
 // withSpikes sustainedAt
 const SUSTAINED = 0.98;
 const SUSTAIN_S = 4;
-// the live timeline's step (the user, 2026-10-28: "1초 간격보다 간격을 더 좁히고 싶은데", then 0.5 s; "어디까지
-// 좁게 할 수 있는지", then the floor: tosu sends the song's time every 0.1 s and Sunny SR's graph is on a 0.1 s
-// grid. At 0.1 s rice flipped no more than at 0.5 s (up and back within a second: Lazorbeamz 0, Break 1.4 a
-// minute), its ramps showing sublevel by sublevel; LN rows a little more, 6.4 against 4.1 on AureoLe [EXCEED 0.9x])
+// the live timeline's step (ms): the finest that helps, as tosu sends the song's time every 0.1 s and Sunny SR's
+// graph is on a 0.1 s grid
 const STEP = 100;
 const HOLD = 0.15; // a move of what shows smaller than this (dans) is not shown (a value on a sublevel's edge)
-// how much of the LN Course dp of Sunny's parts (live_model.js) moves a 4K LN row: all of it, the songs of an LN
-// dan course marathon (one stage each) read further apart than with presses and releases (the six of 8th-15th
-// spread 9.6 stages in all against 7.7); 0.6: 8.0, and the rows flipped up and back 0-1.1 times a minute where
-// presses and releases did 4-10 (ch3rry 10.3 → 0, AureoLe [EXCEED 0.9x] 6.9 → 0)
+// how much of the LN Course dp of Sunny's parts (live_model.js) moves a 4K LN row (tuned on test charts)
 const LN_SHRINK = 0.6;
-// a 4K rice row's level from Sunny's parts: their median over this much either side, its RICE_Q point over the
-// map put on the map's own dan, and RICE_MIX of it with the rest the sections' way (the user, 2026-10-28: "반반
-// 섞으면서 sunny 쪽과 적당히 반영해볼까"; all of it put Break ~ Gamma ~'s second hard part at Delta Low, "이건 사실
-// 나도 어려워하긴 해", and Sakazuki [Kyomu]'s last part at Gamma High, but Lazorbeamz 1.1x's opening at Beta
-// Mid-Low and Shiawase [Challenge]'s verses at 10th)
+// a 4K rice row's level from Sunny's parts: their median over RICE_SLOW either side, its RICE_Q point over the
+// map put on the map's own dan, and RICE_MIX of it mixed with the rest the sections' way (see timelineOf)
 const RICE_SLOW = 4000;
 const RICE_Q = 0.8;
 const RICE_MIX = 0.5;
-// no step moves further than this up from its row, or MOVE_DOWN down (dans): a row is one part; Angel Dust ~
-// Zeta ~ 1:08 read Kappa Beyond (+15) where a section held the first song's dense last 2 s and the quiet between
-// the songs. Down it goes further: capped at 2 too, the calm 14-18 notes a second inside Mario Paint ~ Epsilon ~
-// (Marathon)'s 31-a-second stream stayed at Gamma Low (testers, 2026-10-30: rest parts read high)
+// no step moves further than MOVE_CAP dans up from its row, or MOVE_DOWN down: a row is one part, but a calm
+// stretch inside a dense section has to be able to read well below it
 const MOVE_CAP = 2;
 const MOVE_DOWN = 6;
 const DENSE_ROOM = 0.15; // a rice step moves fully down only with this share fewer notes than its section's usual (see timelineOf)
@@ -293,8 +227,7 @@ const onLine = (m, strain) => m.md + m.slope * (strain - m.mm);
 /**
  * a part's own 1-minute dp pooled towards the line at its strain: of its first NOISE off the line POOL stays,
  * the rest of it all (a section far off the line is so by its patterns, not by noise: long notes and jacks
- * weigh otherwise in Sunny SR's strain than in the dan engine; in a hybrid map, full pooling moved its LN parts'
- * Reform dans up to 2.2 dans and its hardest rice part down 0.7)
+ * weigh otherwise in Sunny SR's strain than in the dan engine)
  */
 const pooledOf = (m, dp, strain) => (m.lined ? dp - (1 - POOL) * Math.max(-NOISE, Math.min(NOISE, dp - onLine(m, strain))) : dp);
 
@@ -325,16 +258,9 @@ function placed(dan, strain, map) {
  * strain (POOL), and a section within GATE of the map's usual strong level (the dan at the point `at` of its
  * time, ANCHOR_Q) showing that level, put at the map's own dan (the dan panel's) and a quarter of the way on to
  * the engine's own 1-minute dan there (SHOW) → each scale's { lined, slope, mm, md, q, target }.
- * 2026-10-28: right on the map's dan, a map's hardest parts read as the map: Sakazuki [Kyomu]'s last part
- * Gamma Mid-Low (testers: "미드로우면 너무 내려치기"; the user: "실시간으로 보여주려고 하는건 종합적인 결과 가
- * 아니라 실시간으로 예측하는거란다"). On the engine's own 1-minute dans instead, Break ~ Gamma ~ read Delta Mid
- * where the map is Gamma Mid-High ("오히려 개악되었어"): a minute of a 12-15 s burst is a minute of it without
- * a rest, and on 198 4K rice maps (of the 500 above) the map's dan sat a mean 0.34 dans under that point (sd
- * 0.43), the more the less of the map is near it (0.74 under a quarter of its time, about none on an even
- * map); Break 0.77, Sakazuki 0.72. A quarter keeps Break at Gamma High (the user: "감마보다 조금 어려운 정도")
- * and lifts Sakazuki's last part to Gamma Mid (a half: Delta Low, Gamma Mid-High); over the 198 maps it puts the
- * hard parts a mean 0.09 dans over the map's dan, 0.21 at the 90th percentile. The engine rates Break's jacks
- * 0.4 dans over Sakazuki's last part either way.
+ * Why SHOW: on the map's dan alone a map's hardest parts read as the map, while the engine's 1-minute dan alone
+ * overrates a short burst (a minute of it has no rest); a quarter of the way lifts the hard parts of a map whose
+ * hard parts are short a little over the map.
  */
 function anchor(sections, whole, at) {
   const map = {};
@@ -533,10 +459,6 @@ function spreadOf(chart, strain, first, last, window) {
 }
 
 /**
- * where the sections change and what each one is: [{ from, to, kind }] covering the chart (kind 'kiai' |
- * 'peak' | ''). opts over DEFAULTS (tests).
- */
-/**
  * the quiet stretches [[a, b]]: where no more than QUIET_HEADS notes are struck within a second either side for
  * REST_MS or longer (long notes may be held), a and b at the last struck note before and the first after (a
  * quarter second off them); with `calm`, the calm stretches too (CALM_SHARE)
@@ -579,8 +501,7 @@ function quietStretches(notes, first, last, calm = true) {
       // the stretch's steps lie a second inside the struck notes on both sides: back out to those notes
       const a = first + start * STEP_Q - 750;
       const b = first + k * STEP_Q + 750;
-      // less than MERGE_MS of notes between two stretches joins them (no sections of a second or two between
-      // them: Samba Land [Hard] went from 8 sections to 19 with the calm ones apart)
+      // less than MERGE_MS of notes between two stretches joins them (no sections of a second or two between them)
       const prev = runs[runs.length - 1];
       if (prev && a - prev[1] < MERGE_MS) prev[1] = b;
       else runs.push([a, b]);
@@ -590,6 +511,10 @@ function quietStretches(notes, first, last, calm = true) {
   return runs.filter(([a, b]) => b - a >= REST_MS);
 }
 
+/**
+ * where the sections change and what each one is: [{ from, to, kind }] covering the chart (kind 'kiai' |
+ * 'peak' | ''). opts over DEFAULTS (tests).
+ */
 export function findSections(chart, strain, opts = {}) {
   const o = Object.assign({}, DEFAULTS, opts);
   const { notes } = chart;
@@ -765,13 +690,11 @@ function findSpikes(curve, slope) {
 
 /**
  * the sections with their momentary peaks as rows of their own (kind 'spike'). The rest of a peak's section is
- * rated again without it (rateWithout(section, skip) → payload); the peak's dans are that rest's and its rise
- * over the seconds on both sides of it (along the line), but no more than the map's line at its strain set
- * against the map's dan (no gate: a moment, not a part; on Sakazuki [Kyomu] the line alone put its peaks 2.1
- * dans over the rest, the rise 1.1-1.3: the line runs high at the strong end of a map). A peak stays when it
- * stands SPIKE dans over the rest, the rest of the section showing its own dans around it; one lasting BRIEF s
- * or less then shows BRIEF_RISE of that at most (raw: Sunny's D before smoothing, for how long it lasts). Nor
- * above a section that keeps its strain up for a while (sustainedAt).
+ * rated again without it (rateWithout(section, skip) → payload); a peak's dans are the rest's plus its rise over
+ * the seconds on both sides of it (along the line), but no more than the map's line at its strain set against
+ * the map's dan (no gate: a moment, not a part; the line alone runs high at the strong end of a map). A peak
+ * stays when it stands SPIKE dans over the rest; one lasting BRIEF s or less then shows BRIEF_RISE of that at
+ * most (raw: Sunny's D before smoothing, for how long it lasts); none reads above a sustained part (sustainedAt).
  */
 async function withSpikes(chart, sections, map, graph, curve, rateWithout, raw = null, rate = 1, sustained = true) {
   const main = chart.keys === 7 ? 'k7' : 'reform';
@@ -832,13 +755,9 @@ async function withSpikes(chart, sections, map, graph, curve, rateWithout, raw =
     return { dan: placed(own, span ? sum / span : s.strain || 0, map), raw };
   };
   // what a sustained part shows at a peak's strain g on a scale: the most among the sections holding SUSTAIN_S
-  // seconds on end at SUSTAINED × g or over (the peaks' own seconds left out), or null when none does. A
-  // moment the map keeps up elsewhere reads as that part does (Mario Paint ~ Epsilon ~ (Marathon): its stream
-  // of 31 notes a second comes back for a second or two inside calmer sections at 0:17, 0:42 and 1:10, read
-  // ↑ Zeta-Eta Mid-Low where the stream itself shows Epsilon High; testers, 2026-10-30: "패턴 자체는 크게
-  // 달라진게없는데"). Cake by the Ocean's column jacks stand as high over its chorus (2-6 % in the strain),
-  // but no stretch of the chorus stays there over 2 s. Held to sections whose mean strain is about as high,
-  // the two could not be told apart
+  // seconds on end at SUSTAINED × g or over (the peaks' own seconds left out), or null when none does. A moment
+  // the map keeps up elsewhere (a stream coming back briefly inside calmer sections) reads as that part does.
+  // Runs of seconds, not the sections' mean strain: short jacks standing over a chorus still read as peaks
   const inPeak = new Set();
   for (const p of spikes) for (let s = p.from / 1000; s < p.to / 1000; s++) inPeak.add(s);
   const sustainedAt = (scale, g) => {
@@ -889,13 +808,11 @@ async function withSpikes(chart, sections, map, graph, curve, rateWithout, raw =
   const out = [];
   for (const s of sections) {
     // not in an LN section: the strain sees note heads only (this Sunny SR leaves out long notes' bodies and
-    // releases), and there a burst of heads made peaks of two or three LN Course dans on Hatatagami Software
+    // releases), so a burst of heads there would make false peaks
     let peaks = (s.dan.route === 'ln' ? [] : spikes)
       .filter((p) => (p.from + p.to) / 2 >= s.from && (p.from + p.to) / 2 < s.to)
       .map((p) => ({ from: Math.max(p.from, s.from), to: Math.min(p.to, s.to), g: p.g, side: p.side }));
-    // two peaks or more in one section are how it goes, not moments: it stays whole, rated with them (testers,
-    // 2026-10-28, on Sakazuki [Kyomu]'s last part, whose peaks at 1:41 and 1:47 topped a dense stretch: "순간밀도
-    // 델타 뜨는거 … 너무 순간인데", and with them taken out the rest read Gamma Mid-Low, "미드로우면 너무 내려치기")
+    // two peaks or more in one section are how it goes, not moments: it stays whole, rated with them
     if (peaks.length >= 2) peaks = [];
     let rest = peaks.length ? await restOf(s, peaks) : null;
     if (rest) {
@@ -931,8 +848,7 @@ async function withSpikes(chart, sections, map, graph, curve, rateWithout, raw =
 /**
  * a long-note part's density step by step, as a rate a second: presses and releases together (an LN's head
  * and its tail each count; the strain sees heads only, and in LN rows the steps move by this instead), counted
- * over the second around each step's middle (counted in each step alone, steps of 0.1 s held 0 to 5 and an LN
- * row flipped up and down 13 times a minute on AureoLe [EXCEED 0.9x])
+ * over the second around each step's middle (a 0.1 s step alone is too noisy)
  */
 function actionsOf(chart, bins, step) {
   const times = [];
@@ -955,8 +871,7 @@ function actionsOf(chart, bins, step) {
 
 /**
  * each scale's line through its LN sections' own 1-minute dans along their presses and releases a second
- * (the LN rows' counterpart of the strain line: on 3 LN maps the LN Course dans of the sections followed
- * it at r 0.83-0.94); not trusted under 4 LN sections
+ * (the LN rows' counterpart of the strain line); not trusted under 4 LN sections
  */
 function lnLinesOf(sections, acts, step) {
   const lines = {};
@@ -977,21 +892,15 @@ function lnLinesOf(sections, acts, step) {
 const sameDan = (a, b) => (!a || !b ? a === b : Object.keys(RELABEL).every((k) => (a[k] ? `${a[k].name} ${a[k].sub}` : null) === (b[k] ? `${b[k].name} ${b[k].sub}` : null)));
 
 /**
- * the predicted dan second by second, for the play (the user, 2026-10-28: "1초로 하고 가사 대신에 양쪽에
- * -3초, +3초 … (가운데는 실시간 난이도 예측)"; and "밀도가 일정하다고 느끼는 경우 매끄럽게"). A second has
- * its row's dans, moved by how much denser or sparser it is than its section is where it is rated (its
- * strain, a second's mean of Sunny SR's graph, against the section's at its 80 % point, as the map's dan sits
- * at its sections': a part's dan stands for its harder seconds), along each scale's line, beyond GATE, so a
- * part of even density keeps one dan. An LN row moves the same way: in a 4K map by the LN Course dp of Sunny's
- * parts (lnCurve, live_model.js lnDpsOf; LN_SHRINK of it; the user, 2026-10-28: "LN만 Sunny 성분으로"), else by
- * its presses and releases a second along the LN sections' line of them (lnLines, acts: the strain sees heads
- * only; the user, 2026-10-28: "롱놋은 제대로 반영이 안되는 거 같은 기분탓인가", when LN rows kept one dan); a
- * momentary peak and a hybrid row keep their own; a second without a note held in it is a rest. Set against a row's own median instead,
- * the seconds of a row half chorus, half break read Kappa (Cake by the Ocean, 1:55).
- * Stepped by `step` ms (STEP: 0.1 s, first half a second; the user, 2026-10-28: "1초 간격보다 간격을 더 좁히고
- * 싶은데", "어디까지 좁게 할 수 있는지"), each step's strain (Sunny SR's graph over the step) and presses and
- * releases (over the second around it) taken with the steps 1.5 s either side; a move under `hold` dans from
- * what shows is not shown.
+ * the predicted dan step by step, for the play. A step has its row's dans, moved by how much denser or sparser
+ * it is than its section is where it is rated (its strain, Sunny SR's graph, against the section's at its 80 %
+ * point, as the map's dan sits at its sections': a part's dan stands for its harder seconds), along each scale's
+ * line, beyond GATE, so a part of even density keeps one dan. An LN row moves the same way: in a 4K map by the
+ * LN Course dp of Sunny's parts (lnCurve, live_model.js lnDpsOf; LN_SHRINK of it), else by its presses and
+ * releases a second along the LN sections' line of them (lnLines, acts: the strain sees heads only); a 4K rice
+ * row mixes in Sunny's level (rice); a momentary peak and a hybrid row keep their own; a step with no note
+ * struck or held within a second is a rest. Each step's strain and presses and releases are taken with STEADY
+ * either side; a move under `hold` dans from what shows is not shown.
  * → runs [{ from, to, dan, kind }] (steps in a row that show the same; dan null and kind 'rest' for a rest)
  */
 function timelineOf(chart, rows, map, curve, lnLines = {}, acts = null, step = STEP, hold = 0, lnCurve = null, lnShrink = 1, rice = null) {
@@ -1015,10 +924,7 @@ function timelineOf(chart, rows, map, curve, lnLines = {}, acts = null, step = S
   };
   const g1 = (k) => (curve && k >= 0 && k < curve.length ? curve[k] : 0);
   // a step's strain with STEADY either side (their median): a change lasting 2 s or more shows to the step, a
-  // shorter one up or down does not (on Lazorbeamz 1.1x, an even map, lone seconds flipped Gamma Mid-Low to
-  // Beta High and back; with half a second either side, 60 changes against 34 in steps of a second; merging
-  // the short runs into the one before instead swallowed the ramps, Cake by the Ocean's chorus showing up 4 s
-  // late; a peak a dan over both sides has its own row)
+  // shorter one up or down does not (a peak a dan over both sides has its own row)
   const g = (k) => near(g1, k);
   // the same for an LN row's presses and releases a second
   const a1 = (k) => (acts && k >= 0 && k < acts.length ? acts[k] : 0);
@@ -1095,8 +1001,7 @@ function timelineOf(chart, rows, map, curve, lnLines = {}, acts = null, step = S
       kind = r.kind || '';
       dan = r.dan;
       // a rice row by its strain, an LN row by its presses and releases; a hybrid row keeps its dans (a second
-      // with long notes held looks sparse to the strain, and moved by it a hybrid of Alpha Mid-Low read 7th Low
-      // under its LN Yoake: Hatatagami, 1:02)
+      // with long notes held looks sparse to the strain)
       const route = r.dan.route || 'rice';
       if (r.kind !== 'spike' && (route === 'rice' || route === 'ln')) {
         dan = Object.assign({}, r.dan);
@@ -1119,9 +1024,8 @@ function timelineOf(chart, rows, map, curve, lnLines = {}, acts = null, step = S
           d = Math.max(-MOVE_DOWN, Math.min(MOVE_CAP, d));
           // a rice step struck no less densely than its section is where it is rated goes no lower than the row,
           // and all the way down only from DENSE_ROOM fewer notes: the strain weighs patterns otherwise than notes
-          // a second (volcanic [Challenge]'s 2 s jumptrill at 1:52, 36-38 notes a second at the head of a
-          // 26-a-second stream, read Beta in a Delta map; testers, 2026-10-30: "볼카닉 (델타) 트릴 부분 왜
-          // 베타쪽이지"). Stopped outright instead, the rows flipped where the notes hover at the section's level.
+          // a second (a dense jumptrill can read low). A ramp, not a stop, so that rows do not flip where the
+          // notes hover at the section's level
           if (route === 'rice' && d < 0 && usual[i].n > 0) d *= Math.max(0, Math.min(1, (usual[i].n - nd(s)) / (DENSE_ROOM * usual[i].n)));
           if (d) dan[scale] = RELABEL[scale](r.dan[scale].dp + d) || r.dan[scale];
           // a move smaller than `hold` from what shows keeps what shows (a value on a sublevel's edge flips it
@@ -1212,9 +1116,7 @@ export async function runSectionsJob(job, analyse) {
         return payload && payload.type === 'analysis' && !payload.error ? payload : null;
       };
       // Sunny SR's parts step by step at the play's speed (ManiaMapAnalyser's port, live_model.js): how long a
-      // momentary peak lasts; a 4K map's LN rows move by them (job.lnMoves 'actions' for tests: as before); its
-      // rice rows take half their level from them (job.riceLevel 'off' / job.riceMix for tests). job.sustained
-      // false (tests): peaks not held to the sustained parts
+      // momentary peak lasts; a 4K map's LN rows move by them, its rice rows take RICE_MIX of their level from them
       const rate = Number(job.rate) || 1;
       let sig = null;
       try {

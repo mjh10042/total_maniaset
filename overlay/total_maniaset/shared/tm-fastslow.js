@@ -1,27 +1,20 @@
-/* total_maniaset — fastslow: each note's timing as it is hit, in ms (the user, 2026-11-15: "실시간 패슬 기능이
- * 있었으면 좋겠대", "노트 실시간마다 어느정도 ms 단위로 처리했는지 보고 싶대", "느리면 + 빠르면 - 로 하려고 해",
- * "fastslow 로 이름 정하려고 해 (total_maniaset 귀속)").
+/* total_maniaset — fastslow: each note's timing as it is hit, in ms (+ late, − early).
  *
  * tosu precise sends the play's hit errors (ms, < 0 = early: one for every press and one for every long-note
- * release) every 10 ms; TM.precise thins that out on very long plays. The newest error is shown signed, + late and
- * − early, in the fast / slow colours (fast red, slow blue, as hitcount's fast / late), and fades fsHold s after the
- * last hit. Errors within fsHideWithin ms of the note are left out (0: every one), and a hit within it clears the last
- * number. The value is tosu's as it comes,
- * the one the judgement bar draws (on the map's clock: under DT, 1.5 times the real time off).
+ * release) every 10 ms; TM.precise thins that out on very long plays. The newest error is shown signed in the
+ * fast / slow colours (as hitcount's fast / late) and fades fsHold s after the last hit. Errors within fsHideWithin
+ * ms of the note are left out (0: every one), and a hit within it clears the last number. The value is tosu's as it
+ * comes, the one the judgement bar draws (on the map's clock: under DT, 1.5 times the real time off).
  *
- * Decimals (fsDecimals, up to 2; the user: "사실 소수 둘째점 ms까지 보고 싶긴 한대"): on lazer only. tosu reads
- * stable's errors as whole ms (readInt; lazer's TimeOffset is a double, passed on unrounded), so on stable they
- * would always be ".00". The decimals are as big as the whole ms (first smaller; the user: "소수점도 그냥 동일한
- * 글씨크기로").
+ * Decimals (fsDecimals, up to 2): on lazer only. tosu reads stable's errors as whole ms (readInt; lazer's
+ * TimeOffset is a double, passed on unrounded), so on stable they would always be ".00".
  *
- * fsShow: "FAST" / "SLOW" above the ms, the word alone (the default), or the ms alone (as at first).
+ * fsShow (SHOW_MODES): "FAST" / "SLOW" above the ms, the word alone (the default), or the ms alone.
  *
- * Misses (the user: "그리고 MISS는 패슬 안 뜨는거 같은데"): a miss pressed outside the 50 window has its error
- * listed and shows as any hit (FAST, mostly). A note never pressed has none, so nothing showed for it; it now
- * shows SLOW, as hitcount counts such a miss late ("late = … not at all"). Which misses were not pressed: those of
- * a tosu v2 update's new misses (play.hits '0', every 100 ms) beyond the presses outside the 50 window
- * (TM.timingWindows, tm-hiterror.js) that came in on precise shortly before. Without a ms there is the word alone:
- * "SLOW" with "둘 다", nothing with "수치만".
+ * Misses: one pressed outside the 50 window has its error listed and shows as any hit (FAST, mostly). A note never
+ * pressed has none and shows SLOW, as hitcount counts such a miss late: a tosu v2 update's new misses (play.hits
+ * '0', every 100 ms) beyond the presses outside the 50 window (TM.timingWindows, tm-hiterror.js) that came in on
+ * precise shortly before. Without a ms only the word shows, so nothing in the ms-only mode.
  */
 (function () {
   'use strict';
@@ -32,12 +25,10 @@
     fsColorFast: '#ff7a7a',
     fsColorSlow: '#6cb6ff',
     fsHold: 1, // s the number stays after the last hit (0: until the next one)
-    // ms: errors no farther off than this are not shown (0: every one); 16.5 the user's pick (2026-11-15, with
-    // "FAST/SLOW만": "이제 이걸 기본 세팅으로 하면 될 듯")
+    // ms: errors no farther off than this are not shown (0: every one)
     fsHideWithin: 16.5,
     fsDecimals: '2', // decimals on lazer (stable's errors are whole ms)
-    // what is shown (the user, 2026-11-15: "둘다 띄우거나 그냥 단순히 fast / slow 만 띄우던가 수치만 띄우게"):
-    // FAST / SLOW above the ms, the word alone (as big as the ms; the default, the user's pick), or the ms alone
+    // what is shown (SHOW_MODES): FAST / SLOW above the ms, the word alone (the default), or the ms alone
     fsShow: 'FAST/SLOW만',
   };
   const SHOW_MODES = { '둘 다': 'both', 'FAST/SLOW만': 'word', 수치만: 'ms' };
@@ -193,7 +184,7 @@
       this._shown(keep);
     }
 
-    /** a miss never pressed: late, without a ms (nothing with "수치만") */
+    /** a miss never pressed: late, without a ms (nothing in the ms-only mode) */
     _showUnpressed() {
       if (this._mode() === 'ms') return;
       this.word.textContent = 'SLOW';

@@ -2,9 +2,8 @@
 //
 // JavaScript port of engine/dan_engine/tm_ln4k.py (same operations, same results). A ridge score of
 // a few chart features (Sunny SR and its component shares, LN ratio, simultaneous holds, hold
-// occupancy, release and note density, note count) placed on the LN Course stage scale by the
-// stages' anchor scores (course marathon and the median of its four Stage-pack songs, half each).
-// Calibrated on the 4K LN Dan Courses by tools/ln4k_calibrate.py (config/tm_ln4k_calibration.json).
+// occupancy, release and note density, note count) placed on the LN Course stage scale by each
+// stage's anchor score (both from config/tm_ln4k_calibration.json, fit on the 4K LN Dan Courses).
 // pipeline.js uses it for charts routed to LN Course when LN_MODEL is "total_maniaset"; `sr_result`
 // is analyze_primary_sr() at the analysed rate, `features` extract_features() plus the note_count.
 import * as py from './py.js';
@@ -55,7 +54,7 @@ export function _dp_from_anchors(x, a) {
 
 /**
  * dp_ln of a chart routed to LN Course, on DanOverlay's stage scale (1st = 1.x … Yokaze = 16.x;
- * then 17th = 17.x, 18th = 18.x, … numbered: ln_course_estimator.js, 2026-11-11).
+ * then 17th = 17.x, 18th = 18.x, … numbered: ln_course_estimator.js).
  */
 export function estimate_ln(sr_result, features, rate = 1.0) {
   if (typeof rate !== 'number') throw new py.TypeError_(`can't multiply sequence by non-int of type 'float'`);

@@ -69,30 +69,17 @@
     }
   }
 
-  // osu!stable keeps each judgement count in 16 bits and tosu reads it signed (readShort): past 32767 a count
-  // shows as negative, and at 65536 osu! itself starts it again from 0. Within a play a count only grows, and
-  // by far less than STEP_MAX between two updates (100 ms), so a count that comes back smaller (taken mod
-  // 65536) went once more around — the same arithmetic as TCP sequence numbers. A new play (the song time
-  // going back on a retry, or a count going back) starts the count again. tosu may still show the last play's
-  // counts for an update or two after a retry: those never grow, so until the counts grow, a count going down
-  // is them cleared, not one more time around. Updates outside a play never move the count.
-  // Updates missed (tosu restarted mid-play, the socket dropped): a count may have gone further than STEP_MAX,
-  // as far as the song time since allows (2026-11-02, the 7K overflow test replay: tosu quit 8 minutes in and
-  // came back 21.6 s later with MAX 5,545 further on, and the count had started again from there; had MAX
-  // been past 65536 by then, it would have lost 65536).
-  // Once the counts differ from tosu's, its accuracy and grade (worked out from them) are worked out again.
-  // A score opened from the ranking (no play to follow): what it lacks of the chart's judgements (the page's
-  // beatmap.stats.objects, when it asks for them) in 65536s, on the counts its ScoreV1 score says
-  // (TM.unwrapCounts: a miss, 50, 100 or 200 past 65535 as much as MAX); under ScoreV2 on MAX. The Popomo test
-  // replay's score opened that way had shown 69.1% (tosu, from the wrapped counts) for its true 97.00%.
-  // A page opened in the middle of a play already past 65536, or updates missed longer than a count's room: on a
-  // chart of 65536 judgements or more the chart's judgements up to the song time (its file, fetched once) say how
-  // many 65536s the counts lack, and the play's ScoreV1 score so far which counts (HitUnwrap._anchor). Left as is:
-  // tosu's pp (the dan panel works its own out, tm-dan.js).
+  // osu!stable keeps each judgement count in 16 bits and tosu reads it signed (readShort): past 32767 a count shows
+  // negative, and at 65536 it starts again from 0. A count grows by far less than STEP_MAX per update (100 ms), so
+  // one that comes back smaller (mod 65536) went once more around. A retry (song time or a count going back) starts
+  // a new play; the last play's counts, which tosu may still show for an update or two, never grow (stale). After
+  // missed updates (tosu restarted, socket dropped) a count may have moved as far as the song time allows (JUDGE_RATE).
+  // Accuracy and grade are then recomputed from the counts; tosu's pp is not (tm-dan.js works out its own). Scores
+  // opened from the ranking: TM.unwrapCounts; a page opened mid-play past 65536: HitUnwrap._anchor.
   const HIT_KEYS = ['geki', '300', 'katu', '100', '50', '0'];
   const WRAP = 65536;
   const STEP_MAX = 4096; // more of one judgement than this between two updates: not the same play
-  const JUDGE_RATE = 1; // the most one count grows per ms of song time (the dense 7K test chart: 0.2)
+  const JUDGE_RATE = 1; // the most one count grows per ms of song time
   const u16 = (v) => Number(v) & 0xffff; // -1 → 65535, a missing count → 0
   const ahead = (now, before) => (now - before + WRAP) % WRAP; // how far a 16-bit count went forward
 
@@ -102,8 +89,7 @@
     const total = c.reduce((s, v) => s + v, 0);
     return total > 0 ? ((top * c[0] + 300 * c[1] + 200 * c[2] + 100 * c[3] + 50 * c[4]) / (top * total)) * 100 : null;
   };
-  // ScoreV1, as osu!stable scores mania (fitted on the user's replays, tools/rejudge_check.py): a judgement adds
-  // unit × (value + bonus value × √bonus) / 320,
+  // ScoreV1 as osu!stable scores mania: a judgement adds unit × (value + bonus value × √bonus) / 320,
   // unit = 500000 (halved by NF, EZ, HT each) / judgements; the bonus moves +2 on a MAX, +1 300, −8 200,
   // −24 100, −44 50, to 0 on a miss (within 0-100), and is back at 100 every 384 combo
   const V1_VALUE = [320, 300, 200, 100, 50, 0];
@@ -146,19 +132,13 @@
   }
 
   /**
-   * A whole play's counts [MAX, 300, 200, 100, 50, miss] as osu! keeps them, in 16 bits (a results screen opened from
-   * the ranking), on a chart of n judgements in their scoring: what they lack of n, in
-   * 65536s, back on the counts that wrapped — a miss, 50, 100 or 200 as much as MAX. Which ones, from its ScoreV1
-   * score (o.score, o.mods): the spread of wraps whose score fits (a wrap on a miss instead of MAX moves it by a
-   * whole judgement's worth for each of 65536 judgements) and lies closest to the score the bonus would give (its
-   * judgements in a random order). MAX and 300 the score cannot tell apart: they differ by 20 of 320 value points a
-   * judgement, about 7,000 points for 65536 of them on a 290,000-judgement chart, while the bonus swings by about
-   * that much with how the misses cluster (the Popomo test replay, 3 + 1 wraps). A wrap there goes on MAX, which
-   * osu!stable's accuracy counts the same as 300; with two or more of them (a chart of over 131072 judgements)
-   * o.info.guessed is set: the MAX / 300 split is a guess. Without a score, or under ScoreV2: MAX. Counts that do not
-   * add up to n that way are another chart's: only not negative. Below 32768 judgements nothing changes.
-   * A play still going (HitUnwrap, a page opened mid-play): n = its judgements so far, o.of = the chart's (ScoreV1's
-   * unit), o.known = the 65536s already known per count, kept (only the rest are spread).
+   * A whole play's 16-bit counts [MAX, 300, 200, 100, 50, miss] (a results screen opened from the ranking) on a chart
+   * of n judgements in their scoring: the 65536s they lack of n go back on the counts that wrapped. Which ones: the
+   * spread of wraps whose ScoreV1 score (o.score, o.mods) fits and lies closest to what the bonus would give (its
+   * judgements in a random order). The score cannot tell MAX from 300 (the bonus's spread is larger), so such a wrap
+   * goes on MAX (same stable accuracy); with two or more, o.info.guessed is set. No score, or ScoreV2: all on MAX. Counts that
+   * cannot add up to n are another chart's: only made non-negative. Mid-play (HitUnwrap): n = judgements so far,
+   * o.of = the chart's (ScoreV1's unit), o.known = the 65536s already known per count (kept; only the rest spread).
    */
   TM.unwrapCounts = function (counts, n, o = {}) {
     const u = counts.map(u16);
@@ -353,7 +333,7 @@
         .then((res) => (res.ok ? res.text() : null))
         .then((text) => {
           const ch = text ? judgementTimes(text) : null;
-          // tosu's map by now: the one asked for when it has the notes tosu counts
+          // kept only if still the current map and its notes match tosu's count
           if (ch && md5 === this.md5 && this.objects && ch.v1.length === this.objects.total) this.chart = Object.assign(ch, { md5 });
         })
         .catch(() => {})
@@ -363,12 +343,10 @@
     }
 
     /**
-     * The chart against the counts: its judgements up to the song time say how many 65536s the counts lack in all
-     * (tosu's counts trail the song time by a few judgements). Off by one or more — a page opened in the middle of a
-     * play past 65536, updates missed longer than a count's room — the missing ones go where the play's score so far
-     * says (TM.unwrapCounts, the wraps already followed kept); too many come off. Not on a play just started from 0
-     * (tosu clears the counts before the song time goes back on a retry), the last play's counts (stale), nor a
-     * test play from the editor (it starts anywhere in the chart).
+     * The chart's judgements up to the song time say how many 65536s the counts lack in all (tosu's counts trail by a
+     * few). Missing ones (a page opened mid-play past 65536, updates missed for long) go where the play's score so far
+     * says (TM.unwrapCounts, known wraps kept); extra ones come off. Skipped on a play just started from 0 (tosu clears
+     * the counts before the song time goes back on a retry), stale counts, and editor test plays (start anywhere).
      */
     _anchor(t, live, d) {
       const ch = this.chart;
@@ -435,10 +413,100 @@
     return TM.mergeFilters(list, extra);
   }
 
-  /** onStatus(connected) is called when the socket to tosu opens / drops. play / resultsScreen hits come unwrapped. */
+  // lazer's "Use new results screen" (SoloResultsScreenV2): tosu 4.27 knows only the old results screen
+  // (SoloResultsScreen) and reports the new one as 'menu', its fallback state, leaving the play's data as it was.
+  // A lazer play played through to its end and followed by 'menu' is taken as that results screen: state
+  // 'resultScreen' and resultsScreen from the play's last update, until tosu's state changes again.
+  const RESULTS_FROM_PLAY = {
+    playerName: ['playerName'],
+    name: ['playerName'],
+    mode: ['mode'],
+    score: ['score'],
+    accuracy: ['accuracy'],
+    hits: ['hits'],
+    mods: ['mods'],
+    maxCombo: ['combo', 'max'],
+    rank: ['rank', 'current'],
+    pp: ['pp'],
+  };
+
+  class LazerResults {
+    constructor() {
+      this.state = undefined;
+      this.client = '';
+      this.over = false; // the play's last update was at its end, not failed
+      this.last = null; // that update's play fields RESULTS_FROM_PLAY reads
+      this.active = false;
+    }
+
+    fix(d) {
+      if (d.client !== undefined) this.client = String(d.client || '').toLowerCase();
+      const st = d.state ? d.state.name : undefined;
+      if (st !== undefined && st !== this.state) {
+        this.active = this.client === 'lazer' && st === 'menu' && this.state === 'play' && this.over && !!this.last;
+        if (this.active) TM.log('lazer: the new results screen (tosu reports it as the menu)');
+        this.state = st;
+      }
+      if (this.state === 'play') {
+        const p = d.play;
+        const time = (d.beatmap && d.beatmap.time) || {};
+        const live = Number(time.live);
+        const end = Number(time.lastObject);
+        const len = Number(time.mp3Length);
+        this.over = !!p && !p.failed && Number.isFinite(live) && ((end > 0 && live >= end) || (len > 0 && len - live <= 1000));
+        if (p) {
+          const last = {};
+          for (const path of Object.values(RESULTS_FROM_PLAY)) {
+            const v = p[path[0]];
+            if (v !== undefined) last[path[0]] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
+          }
+          this.last = last;
+        }
+        return;
+      }
+      if (!this.active) return;
+      d.state.name = 'resultScreen';
+      if ('number' in d.state) d.state.number = 7;
+      const r = d.resultsScreen;
+      if (!r || typeof r !== 'object') return;
+      for (const [key, path] of Object.entries(RESULTS_FROM_PLAY)) {
+        if (!(key in r)) continue;
+        let v = this.last;
+        for (const k of path) v = v && typeof v === 'object' ? v[k] : undefined;
+        if (v !== undefined) r[key] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
+      }
+    }
+  }
+  TM.LazerResults = LazerResults;
+
+  /** what LazerResults reads, for a page that asks for the state or the results screen */
+  function withLazerResults(list) {
+    if (!Array.isArray(list) || !(asks(list, ['state']) || asks(list, ['resultsScreen']))) return list;
+    const play = ['failed'];
+    const results = list.find((item) => item === 'resultsScreen' || (item && item.field === 'resultsScreen'));
+    if (results) {
+      const keys = typeof results === 'string' ? Object.keys(RESULTS_FROM_PLAY) : results.keys || [];
+      for (const item of keys) {
+        const path = RESULTS_FROM_PLAY[typeof item === 'string' ? item : item && item.field];
+        if (!path) continue;
+        if (path.length > 1) play.push({ field: path[0], keys: [path[1]] });
+        else play.push(typeof item === 'string' ? path[0] : { field: path[0], keys: item.keys });
+      }
+    }
+    return TM.mergeFilters(list, ['client', { field: 'state', keys: ['name'] }, { field: 'beatmap', keys: [{ field: 'time', keys: ['live', 'lastObject', 'mp3Length'] }] }, { field: 'play', keys: play }]);
+  }
+
+  /** onStatus(connected) is called when the socket to tosu opens / drops. play / resultsScreen hits come unwrapped;
+   * lazer's new results screen comes as the results screen (LazerResults). */
   TM.v2 = (onMessage, filters, onStatus) => {
     const hits = new HitUnwrap();
+    const results = new LazerResults();
     const fixed = (d) => {
+      try {
+        results.fix(d);
+      } catch (err) {
+        console.error('[total_maniaset] lazer results', err);
+      }
       try {
         hits.fix(d);
       } catch (err) {
@@ -446,17 +514,14 @@
       }
       onMessage(d);
     };
-    return new TosuSocket('/websocket/v2', fixed, withHitFields(filters), onStatus);
+    return new TosuSocket('/websocket/v2', fixed, withLazerResults(withHitFields(filters)), onStatus);
   };
 
   // tosu's precise socket sends the play's whole hit error list with every update (PRECISE_DATA_POLL_RATE, 10 ms):
-  // on a long play that is hundreds of KB a hundred times a second to each page. The 7K overflow test replay
-  // (2026-11-02, 100,000+ errors, four pages taking the list) took tosu to 3 GB, and tosu quit once. From
-  // PRECISE_ERRORS_SLOW on the list is asked for once every PRECISE_SLOW_MS (the filters swapped in for one update),
-  // the updates between carrying the last list (a page takes a list that came without one for a retry); a shorter
-  // list (a new play) brings the full rate back.
-  // 65535 (the user's pick, 2026-11-02; first 16000): about 250 KB a message, four times the 16000 load — the
-  // judgement bar stays live through most of a marathon (a 30-minute dense play), with less room left for tosu.
+  // on a long play that is hundreds of KB a hundred times a second to each page, enough to bring tosu down. From
+  // PRECISE_ERRORS_SLOW errors on, the list is asked for once every PRECISE_SLOW_MS (filters swapped for one update);
+  // updates in between carry the last list (a page takes a missing list for a retry). A shorter list (a new play)
+  // brings the full rate back. 65535 errors: about 250 KB a message.
   const PRECISE_ERRORS_SLOW = 65535;
   const PRECISE_SLOW_MS = 250;
 
@@ -510,11 +575,10 @@
    * Counter settings from tosu's dashboard. `defaults` holds every uniqueID the page understands;
    * tosu's values override them and are pushed again whenever the user saves settings.
    *
-   * The judgement / hitcount / dan pages in the sub-folders all use the settings of the top
-   * folder (total_maniaset/settings.json, which holds all modules' settings; the top folder's
-   * index.html is the dan course page, its dashboard entry is there for the Settings). tosu can't store settings of nested
-   * counters unless settings\total_maniaset\ already exists (it doesn't create the folder:
-   * ENOENT), so the sub-folders have no settings of their own.
+   * The pages in the sub-folders all use the top folder's settings (total_maniaset/settings.json holds every
+   * module's; the top folder's dashboard entry is there for the Settings). tosu can't store settings of nested
+   * counters unless settings\total_maniaset\ already exists (it doesn't create the folder: ENOENT), so the
+   * sub-folders have no settings of their own.
    */
   TM.settings = function (defaults, onChange) {
     const settings = Object.assign({}, defaults);
@@ -596,14 +660,11 @@
   TM.clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
   /**
-   * A page drawn at its own scale (CSS zoom on the root), so an overlay added in tosu's in-game manager (always
-   * at scale 1, its box the metadata Resolution) is already the right size (2026-11-11, the user: "사람들이 높이
-   * 및 크기를 조절할 필요가 없게 초반에 세팅을 해놓자"): dan (0.9) and total_maniaset (1). The judgement pages
-   * and hitcount had it for a moment and are back at their own size, scaled in the manager (the user: "scale 만
-   * 조절하게 하면 바로 사용 가능하게 하려는 목적이었는데", "judgement+, hitcount만 돌려줘"). A page asks for its
-   * setting with TM.settings and passes it to TM.zoomPage. Sizes measured on screen (getBoundingClientRect) are
-   * divided by TM.pageZoom to be in page px; viewport units are not zoomed, so pages size against 100% of the
-   * body, never 100vw.
+   * A page drawn at its own scale (CSS zoom on the root), so an overlay added in tosu's in-game manager (always at
+   * scale 1, its box the metadata Resolution) is already the right size: dan (0.9), total_maniaset (1). A page reads
+   * its setting with TM.settings and passes it to TM.zoomPage. Sizes measured on screen (getBoundingClientRect) are
+   * divided by TM.pageZoom to be in page px; viewport units are not zoomed, so pages size against 100% of the body,
+   * never 100vw.
    */
   TM.PAGE_SCALE_DEFAULTS = { uiScaleDan: 0.9, uiScaleTotal: 1 };
   TM.pageZoom = 1;
@@ -616,14 +677,11 @@
   };
 
   /**
-   * A line of text that moves when it is too long for its box, as the dan panel's song line (tm-dan.js
-   * _fitMapTitle): the text and a copy of it MARQUEE_GAP apart run left at MARQUEE_SPEED, round and round; one
-   * that fits sits still, one only a hair too long (≤ MARQUEE_SHRINK) is made that much smaller instead (the user,
-   * 2026-11-06: "너무 노래 이름이나 그런게 길면 단 측정기에 있는 그런식으로 움직이게"). box: the element the text
-   * goes in (its overflow is cut, CSS .tm-marquee). opts.minScale: how small the text may get before it moves
-   * instead (a dan name in a narrow live cell: 0.55; the user, 2026-11-11, a Celestial dan cut there).
-   * Returns { set(text), fit() }; fit() again when the box's width may have changed without a resize being
-   * seen (a page that is not drawn runs no ResizeObserver).
+   * A line of text that scrolls when too long for its box, as the dan panel's song line (tm-dan.js _fitMapTitle):
+   * the text and a copy MARQUEE_GAP apart run left at MARQUEE_SPEED; text that fits sits still, text only a hair too
+   * long (≤ MARQUEE_SHRINK) is made that much smaller instead. box: the element the text goes in (overflow cut, CSS
+   * .tm-marquee); opts.minScale: how small the text may get before it scrolls instead. Returns { set(text), fit() };
+   * call fit() again when the box's width may have changed unseen (a page not drawn runs no ResizeObserver).
    */
   const MARQUEE_GAP = 40; // px
   const MARQUEE_SPEED = 38; // px a second, a round at least 10 s

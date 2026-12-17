@@ -7,7 +7,7 @@
 //   ← { type: 'ready' } | { type: 'fatal', error }
 //   ← { type: 'result', id, ok: true, payload, ms } | { type: 'result', id, ok: false, error }
 //
-// rc "average" / "mma" (total_maniaset's "4K 계산 엔진"): 4K rice charts also go through
+// rc "average" / "mma" (setting "4K 계산 엔진"): 4K rice charts also go through
 // ManiaMapAnalyser (mma_bridge.js), which rewrites the payload's Reform fields; "legacy" = DanOverlay only.
 // "v331avg" / "v331": the same as "average" / "legacy" with DanOverlay 3.3.1 (job version "3.3.1", engine "isor").
 //

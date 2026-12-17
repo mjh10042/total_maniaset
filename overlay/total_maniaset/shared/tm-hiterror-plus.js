@@ -1,19 +1,10 @@
 /* total_maniaset — judgement+ (hiterror-plus/): the judgement bar with an Etterna-like row on top
  *
- * The user's idea (2026-10-26, after Etterna's gameplay screen), on the bar:
- * - above it, centred over the line ("가운데로 맞춰줘", 2026-10-27; it was at the line's left end): this play's
- *   accuracy and score ("98.52% 512,345"; the user: "내 정확도, 점수만 표시 — judgement+ 가 이 기능만");
+ * - above the bar, centred over the line: this play's accuracy and score ("98.52% 512,345");
  * - in the arrow's row, at the right end: a short, see-through bar of the time, from the first note to the last
- *   (tosu v2's song time, about every 100 ms: the precise socket sends no time; the bar moves well under 1 px per
- *   update).
- * Accuracy as the hitcount's: osu!stable counts MAX as 300, ScoreV2 as 305; the counts come mended past 32,767
+ *   (tosu v2's song time, about every 100 ms: the precise socket sends no time).
+ * Accuracy as the hitcount's: osu!stable counts MAX as 300, ScoreV2 as 305; the counts come unwrapped past 32,767
  * (shared/tm-core.js).
- *
- * judgement+vs (hiterror-vs/: this play against the best local record's replay or the online ranking's #1, and
- * how far apart) was removed on 2026-11-02, with setup/ and data/ (the user: "나는 잘 되지만 다른 사람도 tosu
- * 경로에 깔기만 해도 실행되게 하려는 시도에서 막혀서"): it needed osu!'s scores.db and its replays' progress linked
- * into the overlay, which a copy into tosu's static folder alone cannot do. The last build with it is
- * total_maniaset_261101.zip.
  */
 (function () {
   'use strict';
@@ -51,10 +42,8 @@
 
   class JudgementPlus {
     /**
-     * bar: the page's TM.HitErrorBar, so both share its width and fading. The two sit at the line's two ends
-     * ("판정선 끝과 끝"): the row on top; the time bar in the arrow's row, at the right end, kept clear of the
-     * arrow in the middle. Side by side they did not fit the line at the sizes asked for (34px text ≈ 390px with
-     * a score, a 240px bar, a line about 500px wide).
+     * bar: the page's TM.HitErrorBar, so both share its width and fading. The row sits on top; the time bar in the
+     * arrow's row, at the right end, kept clear of the arrow in the middle (side by side they would not fit the line).
      */
     constructor(bar) {
       this.s = Object.assign({}, TM.JPLUS_DEFAULTS);

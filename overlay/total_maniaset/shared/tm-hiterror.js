@@ -1,4 +1,4 @@
-/* total_maniaset — hit error bar ("노트 판정선")
+/* total_maniaset — hit error bar
  *
  * Re-implementation of "Custom Hit Error Bar" v3.7.2 by breadles
  * (https://github.com/breadles5/customHitErrorBar) inside total_maniaset:
@@ -10,7 +10,7 @@
 
   const TM = window.TM;
 
-  // Same uniqueIDs/defaults as the user's breadles settings.json.
+  // Same uniqueIDs / defaults as breadles' settings.json.
   TM.HITERROR_DEFAULTS = {
     color300g: '#ffffff',
     color300: '#ffff00',
@@ -257,11 +257,9 @@
     }
 
     /**
-     * breadles draws 1 ms as 2 px, so the line is 4 px for each ms of its widest window. DT / NC (windows
-     * × 1.5) or custom windows can make that wider than the page (judgement+'s 623 px box: OD 8 + DT is
-     * 762 px), and both ends were cut. Then the windows, ticks and arrow are all drawn smaller by one factor,
-     * to fit the page with a tick's width to spare (2026-11-02, the user: "양 끝이 안나가게"); a line that
-     * fits is drawn as before.
+     * breadles draws 1 ms as 2 px, so the line is 4 px for each ms of its widest window. DT / NC (windows × 1.5) or
+     * custom windows can make that wider than the page; then the windows, ticks and arrow are all drawn smaller by
+     * one factor, to fit the page with a tick's width to spare. A line that fits is drawn at 2 px per ms.
      */
     _fit() {
       if (!this.maxWindow) return;

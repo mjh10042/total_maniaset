@@ -1,24 +1,17 @@
 /* total_maniaset — dan course accuracy per song (the top folder's own page, index.html).
  *
- * Only the dan courses mamesosu recognises are measured (the user's list, 2026-10-25), and the official
- * 7K ones (Regular and LN, 2026-10-27; COURSES below); every other map shows nothing. The 4K LN courses
- * are passed with ScoreV2, so they are measured only while ScoreV2 is on; the 7K ones (Regular and LN
- * alike) without it (the user: "단놋 롱놋 둘 다 v2 안쓰고 클리어하는거라"), so in either mode.
+ * Only the courses in COURSES are measured; every other map shows nothing. The 4K LN courses are passed with
+ * ScoreV2, so they are measured only while ScoreV2 is on; the others in either mode.
  *
- * A dan course is one marathon .osu. Its songs are told apart by the rests between them, since every
- * song brings its own timing: a rest of 2 s or more where a red (uninherited) timing point changes the
- * BPM or moves the beat grid (up to 2 s after the next note, as some makers place it late), with an
- * osu! break over it, or 3.5 s or more without the break. Rests inside a song keep the timing, so they
- * never split it: Joker III's 1.6-3.3 s rests, the 11 s breaks in FINAL ETA's last song and FINAL
- * ZETA's first. A red point that only restates the timing on its grid is no change: TR1PLE DELTA does
- * that around the 12.8 s break in Give It To Dem. Rate-changed courses shrink the rests, hence the low
- * floors: EXTRA-GAMMA 1.2x leaves 3.8 s. A course listed below with more songs than timing changes
- * (Malody Extra-4/5 v3 keep one BPM and timing over their first two songs) takes its longest osu!
- * breaks as the song changes missing.
- * Parts shorter than 30 s are an intro or outro, joined to the neighbouring part across the shorter
- * rest, and a course needs 3 songs or more.
- * Song names: the lists below for the courses without them in their tags, else the map's Tags when they
- * list exactly that many, comma-separated (Joker, Reform); otherwise "Song N".
+ * A dan course is one marathon .osu; its songs are told apart by the rests between them, since every song brings
+ * its own timing: a rest of 2 s or more where a red (uninherited) timing point changes the BPM or moves the beat
+ * grid (up to 2 s after the next note, as some makers place it late), with an osu! break over it, or 3.5 s or more
+ * without the break. Rests inside a song keep the timing, so they never split it; a red point that only restates
+ * the timing on its grid is no change. Rate-changed courses shrink the rests, hence the low floors. A listed course
+ * with more songs than timing changes takes its longest osu! breaks as the missing song changes. Parts shorter
+ * than 30 s are an intro or outro, joined to the neighbouring part across the shorter rest; a course needs 3 songs
+ * or more. Song names: the lists below, else the map's Tags when they list exactly that many (comma-separated),
+ * otherwise "Song N".
  *
  * Judgements per song: tosu v2 sends the play's cumulative counts about every 100 ms. They are cut when
  * the song time passes the middle of a rest between two songs, where nothing is judged, so each song's
@@ -36,10 +29,8 @@
   const MIN_SONG_MS = 30000; // shorter parts are a neighbour's intro or outro
   const MIN_SONGS = 3;
 
-  // Song names of the courses whose tags lack them, by difficulty name; their count is the course's
-  // song count. The LN courses' come from their Stage 1-4 map packs (in song order: most songs match the
-  // split's note counts exactly, the rest differ by chart edits); TR1PLE DAN's and Malody's from the
-  // user's lists; the Shoegazer ones from their backgrounds. Rates other than 1.0x and BPM edits are named.
+  // Song names of the courses whose tags lack them, by difficulty name; their count is the course's song count.
+  // Rates other than 1.0x and BPM edits are part of the name.
   const LN_SONGS = [
     [/^1st Dan\b/, ['Hitorigoto', 'Dango Daikazoku', 'Nerevar Rising', 'Trickl4sh 220']],
     [/^2nd Dan\b/, ['Doki Doki Literature Club!', 'SPF 420', 'Heartbeats', 'Rockhill']],
@@ -64,14 +55,11 @@
     [/\bGAMMA\b/, ['Dark Avatara Beam 1.3x', 'Samba Land', 'Unorthodox Red 1.3x']],
     [/\bDELTA\b/, ['Bad Elixir 1.15x', 'Candy Crisis!! 1.05x', 'Give It To Dem']],
   ];
-  // the Shoegazer courses' background images list their songs left to right; each song's BPM in the
-  // course matches its own map (155 / 147 / 260 / 153; 160x1.2 / 191x1.4 / 174x1.2 / 170)
   const SHOEGAZER_SONGS = [
     [/\bLuminal\b/, ['Mario Paint', 'Blue Planet', 'Image Material -VERSION 0-', 'Gengaozo']],
     [/\bTachyon\b/, ['Chambarising 1.2x', 'Cyber Induction 1.4x', 'shadows of cats 1.2x', 'Angel Dust']],
   ];
-  // Malody v3 from the user's list: Jack, Tech, Speed, Stream in that order (the course BPMs match the
-  // listed rates and BPM edits, e.g. Extra-7 186 / 170x1.25 / 200x1.4)
+  // Malody v3: Jack, Tech, Speed, Stream in that order
   const MALODY_SONGS = [
     [/^Regular-0\b/, ['Ikitoshi Ikerumono', 'Rambling Pleat', 'Yi Meng Qian Xiao', 'White Eternity']],
     [/^Regular-1\b/, ['Rex Incognito', 'Koiseyo Otome!', 'Break', 'KING']],
@@ -95,11 +83,8 @@
     [/^Extra-9\b/, ['crazy_tek (DJ Noriken Remix) 175BPM', 'Nhelv 195BPM', 'Shuuten', 'Deadly force - Put an end 305BPM']],
     [/^Ex-Final\b/, ['Infinity Heaven 180BPM', 'NEURO-CLOUD-9 200BPM', 'Kizuato 1.3x', 'Runengon']],
   ];
-  // the official 7K courses (Jinjin): their backgrounds list the songs left to right, in the order of
-  // the 7K practice packs (Regular: Jack, Tech, Speed, Stream; LN: General, Tech, Inverse, Release), whose
-  // note counts match the split: 116 of 119 exactly, three within 15 notes (no pack has Zenith's Der
-  // Wald). The two edits named are the ones the packs label that other maps in Songs confirm
-  // (Nibelungen 222 BPM, Lancelot 206 BPM).
+  // the official 7K courses, songs in the order of the 7K practice packs (Regular: Jack, Tech, Speed, Stream;
+  // LN: General, Tech, Inverse, Release)
   const REGULAR_7K_SONGS = [
     [/^0th Dan\b/, ['anemone', 'Who You Evidently Thought Was Me', 'End Time', 'Yuki wa Doko ni? Kimi no Mune ni!']],
     [/^1st Dan\b/, ['dir', '.357 Magnum', 'Aragami', 'Tsuki -Yue-']],
@@ -117,20 +102,15 @@
     [/^Zenith Dan\b/, ['Icicle Stinger', 'Rinjuu', 'Der Wald', 'We Want To Run']],
     [/^Stellium Dan \(Regular\)/, ['EXILE', 'Wanderflux', 'P8107', 'Triumphal Return']],
   ];
-  // Emik's "Dan ~ REFORM ~ SAMPLE Pack 4": the two marathons the user showed (2026-10-28: "샘플중에서 얘내들만
-  // 추가해줄 수 있을까?"), with the songs and rates they gave, but Nhelv's by the course's BPM (199.03 = Songs'
-  // 174.59 x 1.14; the user: "1.14배가 맞다면 1.2말고 1.14로 해줘"). Three charts there share the version
-  // "~ EXTRA-EPSILON ~ (Marathon)" (their file names differ by leading spaces), so a chart is told by its Tags,
-  // which name its songs in order before the maker's credit; the other two (Break, …; Rose Quartz, …) are not
-  // measured.
+  // "Dan ~ REFORM ~ SAMPLE Pack 4": two of its marathons only. Three charts there share the version
+  // "~ EXTRA-EPSILON ~ (Marathon)", so a chart is told by its Tags, which name its songs in order before the
+  // maker's credit; the others are not measured.
   const SAMPLE4_SONGS = [
     [/^Vertex Beta,/, ['Vertex Beta', 'Weird Autumn 1.4x', 'Finixe 1.1x', 'Angel Dust']],
     [/^Log-IN,/, ['Log-IN 1.3x', 'Nhelv 1.14x', 'Cyber Inductance 1.1x', 'Speed of Link 1.25x']],
   ];
-  // [Crz]Player's Haku dan from the user's list (2026-10-30; stages Jack, Stamina, Speed, Technical). The
-  // course BPMs match the rates against the maps in Songs: Senkou o furea 258 x 1.25, Credens justitiam
-  // 136 x 1.1, northern_limit 270 x 1.1 (Double Universe's map is not there: 216 BPM in the course). Its
-  // x0.9 and x0.95 copies show the same names (their version says the rate)
+  // Haku dan: stages Jack, Stamina, Speed, Technical. Its x0.9 and x0.95 copies show the same names (their
+  // version says the rate)
   const HAKU_SONGS = [[/^New World\b/, ['Double Universe 1.2x', 'Senkou o furea 1.25x', 'Credens Justitiam 1.1x', 'northern_limit 1.1x']]];
   const LN_7K_SONGS = [
     [/^0th Dan\b/, ['Crayon Tulip', 'lit(var)', 'Reimu-instrumental-', 'if -Hitori Omou-']],
@@ -150,14 +130,9 @@
     [/^Stellium Dan \(LN\)/, ['Decoy', 'Unleashed World', 'Nibelungen 240BPM', 'Lancelot ~Flame of the Rebellion~ 1.05x']],
   ];
 
-  // The dan courses mamesosu recognises (the user's list, 2026-10-25), told by mapper and mapset title,
-  // so rate-changed copies of them count too. Pass lines there: LN 97% with ScoreV2, TR1PLE DAN and
-  // the two Shoegazer courses (the only ones of that set in use) 96%, Malody (v3 only) Regular 95% and
-  // Extra 96%. Then the official 7K courses: Regular / LN Dan Phase I-III and Dan Phase IV (Stellium,
-  // both kinds in one mapset). Then the user's own picks: of the REFORM samples, SAMPLE Pack 4's EXTRA-EPSILON
-  // (one of its three) and EXTRA-ZETA (an entry's `version` limits it to some of a mapset's difficulties;
-  // `byTags` picks the song list by the Tags; `listedOnly` measures only the charts with a list); and
-  // [Crz]Player's Haku dan.
+  // The recognised dan courses, told by mapper and mapset title, so rate-changed copies count too. scoreV2:
+  // measured only with ScoreV2; songs: name lists; version: only those difficulties of the mapset; byTags: the
+  // song list is picked by the Tags; listedOnly: only the charts with a list are measured.
   const COURSES = [
     { creator: /^\[Crz\]Rachel&(Ice V|Jhown)$/, title: /^Chordjack Joker Dan$/ },
     { creator: /^DDMythical$/, title: /^Dan ~ REFORM ~ (1st Pack v2|2nd Pack)$/ },
@@ -172,7 +147,6 @@
     { creator: /^Jinjin$/, title: /^Regular Dan Phase (I|II|III)$/, songs: REGULAR_7K_SONGS },
     { creator: /^Jinjin$/, title: /^LN Dan Phase (I|II|III)$/, songs: LN_7K_SONGS },
     { creator: /^Jinjin$/, title: /^Dan Phase IV$/, songs: REGULAR_7K_SONGS.concat(LN_7K_SONGS) },
-    // only its EXTRA-EPSILON (Log-IN, …) and EXTRA-ZETA marathons, told by their Tags (SAMPLE4_SONGS)
     { creator: /^Emik(03)?$/, title: /^Dan ~ REFORM ~ SAMPLE Pack 4$/, version: /EXTRA-(EPSILON|ZETA)/, songs: SAMPLE4_SONGS, byTags: true, listedOnly: true },
     { creator: /^\[Crz\]Player$/, title: /^Haku dan$/, songs: HAKU_SONGS },
   ];
@@ -391,7 +365,10 @@
       }
       if (d.client !== undefined) this.client = d.client;
       if (st === 'play') {
-        this.scoreV2 = TM.usesScoreV2(this.client, d.play && d.play.mods);
+        // lazer scores like ScoreV2 (MAX 305), but a course cleared without it (7K, 4K regular) is measured on
+        // osu!stable's accuracy there too (MAX as 300); the 4K LN courses keep ScoreV2's
+        const lazer = String(this.client || '').toLowerCase() === 'lazer';
+        this.scoreV2 = lazer ? Boolean(this.course && this.course.scoreV2) : TM.usesScoreV2(this.client, d.play && d.play.mods);
         this._tick(d);
       } else if (st === 'resultScreen' && this.state === 'play' && this.track && this.track.md5 === this.md5) {
         const c = countsOf(d.resultsScreen && d.resultsScreen.hits);
@@ -431,6 +408,7 @@
       if (!t || t.md5 !== this.md5 || t.final || total < t.total || back) {
         t = this.track = { md5: this.md5, snaps: [], idx: -1, last: null, total: 0, live: null, final: false, scoreV2: this.scoreV2 };
       }
+      t.scoreV2 = this.scoreV2; // lazer: known once the course has loaded
       if (this.course && Number.isFinite(live)) {
         const idx = songAt(this.course, live);
         if (t.idx < 0) {

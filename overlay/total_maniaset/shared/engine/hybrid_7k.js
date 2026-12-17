@@ -1,13 +1,11 @@
-// hybrid_7k.js — total_maniaset addition (not part of DanOverlay): a 7K hybrid shown as two dans, the way 4K
-// hybrids are (mma_bridge.js). The official 7K Regular and LN dans are passed on lines of their own (Regular
-// 96 %, LN 95 %; the user, 2026-11-11: "둘 다 클리어 기준이 다르거든? 단놋 96퍼 롱놋 95퍼 … 4키처럼 단놋 롱놋
-// (메인 패턴 밑 서브패턴) 양식 동일하게"), so the one dan estimate_7k mixes of the two (by the LN ratio between
-// its blend.lo and .hi, shown as "HY …") was neither. Each kind is rated by its own model alone (tm_7k.js
-// kinds_7k), and the panel and the sections show
+// hybrid_7k.js — total_maniaset addition (not part of DanOverlay): a 7K hybrid shown as two dans, as 4K
+// hybrids are (mma_bridge.js). The 7K Regular and LN dans have pass lines of their own (Regular 96 %, LN 95 %),
+// so instead of estimate_7k's one dan blended by LN ratio ("HY …"), each kind is rated by its own model alone
+// (tm_7k.js kinds_7k), and the panel and the sections show
 //   main    the LN dan over LN 45 %, else the Regular one (4K's LN Course route: validator.js)
 //   second  the other dan for LN 30-70 % (4K's hybrid band: mma_bridge.js HYBRID_LN)
-// worker.js calls it after runAnalysisJob() for the 7K payloads of total_maniaset's 7K model; the engine's own
-// payload (dp_7k mixed as before) stays as the tests have it.
+// worker.js calls it after runAnalysisJob() for total_maniaset's 7K model; the engine's own payload (dp_7k
+// mixed) stays as the tests have it.
 import * as py from './py.js';
 import { putFile, removeFile } from './vfs.js';
 import { mtimeFromMd5 } from './job.js';
@@ -16,9 +14,9 @@ import { extract_features } from './feature_extractor.js';
 import { analyze_primary_sr } from './primary_sr_bridge.js';
 import { kinds_7k } from './tm_7k.js';
 
-const HYBRID_LN = [0.3, 0.7]; // shown as both dans (mma_bridge.js)
-const LN_MAIN = 0.45; // the LN dan leads over it (validator.js _LN_ROUTE_LN_FLOOR)
-const RICE_ONLY = 0.3; // a Regular chart up to it (validator.js _LN_ROUTE_HYBRID_FLOOR)
+const HYBRID_LN = [0.3, 0.7]; // LN ratio band shown as both dans (mma_bridge.js)
+const LN_MAIN = 0.45; // LN ratio over which the LN dan leads (validator.js _LN_ROUTE_LN_FLOOR)
+const RICE_ONLY = 0.3; // LN ratio up to which a chart is plain Regular (validator.js _LN_ROUTE_HYBRID_FLOOR)
 const TIERS = ['0th', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', 'Gamma', 'Azimuth', 'Zenith', 'Stellium'];
 
 /** a 7K dp's { tier, sub, dp } as _finish_7k (pipeline.js) names it: tier and Beyond by the dp, sublevel by it rounded */

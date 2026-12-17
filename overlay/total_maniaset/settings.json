@@ -599,8 +599,8 @@
     {
         "uniqueID": "danPerf",
         "type": "checkbox",
-        "title": "플레이 중 실력 단 추정 (4K, LN 45% 이하)",
-        "description": "판정마다 지금 정확도로 몇 단 수준인지 LIVE 표시 (맵을 96%면 그 맵의 단)",
+        "title": "플레이 중 실력 단 추정 (LIVE)",
+        "description": "4K LN 45% 이하: 96%면 그 맵의 단 · 4K LN 65% 이상: V2 97%면 그 맵의 LN 단 · 4K 하이브리드와 7K의 경우: 정확도만",
         "options": [],
         "value": true
     },

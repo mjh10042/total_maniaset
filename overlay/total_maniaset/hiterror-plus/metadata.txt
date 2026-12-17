@@ -1,6 +1,6 @@
 Usecase: Ingame Overlay, OBS Overlay
 Name: judgement+
-Version: 1.0.1
+Version: 1.1.0
 Author: kimlachal
 CompatibleWith: Tosu
 Resolution: 623x120

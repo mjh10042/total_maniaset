@@ -1,26 +1,20 @@
 /* total_maniaset — dan per section (the top folder's own page, index.html, beside tm-course.js).
  *
- * Asked for on 2026-10-27 (a player, through the user): how many dans each part of a map is, for rice,
- * hybrid and LN alike; 4K and 7K only, as the rest of this page ("4키, 7키일 경우에만 각 구간별로 몇단
- * 정도인지"). Songs change where they change (easy up to 1:40 and hard after, density up and down), so the
- * sections are found from the chart: shared/engine/sections.js, run by the dan panel's engine in this page's
- * own worker. That cuts the map where its strain and patterns change (bars, kiai, rests; 10-24 s parts), rates
- * each part over a minute of it and sets them against the map's own dan, with the dan panel's settings (4K
- * 계산 엔진, 7K 판정 모델; the dan scale 단 기준 for rice) and the speed of the mods chosen. A momentary peak (a
- * second a dan or more over both sides of it) is a row of its own, in its colour (it had "↑" before its dan
- * until 2026-11-11, the user: "빨간색 화살표 없애기").
+ * How many dans each part of a 4K / 7K map is, for rice, hybrid and LN alike. The sections are found from the
+ * chart by shared/engine/sections.js, run by the dan panel's engine in this page's own worker: it cuts the map
+ * where its strain and patterns change (bars, kiai, rests; 10-24 s parts), rates each part over a minute of it
+ * and sets them against the map's own dan, with the dan panel's settings (danEngine, dan7kModel; the dan scale
+ * danScoringMode for rice) and the speed of the mods chosen. A momentary peak (a second a dan or more over
+ * both sides of it) is a row of its own, in its colour.
  *
  * A recognised dan course shows its songs' accuracy instead (tm-course.js). The header of every other map is
- * its "artist - title [version]" (2026-11-06, the user: "그 외에는 제작자 - 노래 이름이 나오게", then "난이도
- * 이름까지 나오는게 맞다"; it was the difficulty's name alone, which a course panel's header keeps: there it is
- * the course's), alone on maps other than 4K / 7K; too long for the header, it moves (TM.marquee).
- * A highlight's row is coloured: kiai (the mapper's), inferred from the chart, or a momentary peak, in their
- * own colours (secColorKiai, secColorPeak, secColorSpike).
- * Shown: the predicted dan 3 s ago, now and 3 s ahead, once a second, following the song (in a play, and
- * the preview in song select; the user, 2026-10-28: "1초로 하고 가사 대신에 양쪽에 -3초, +3초 … 가운데는
- * 실시간 난이도 예측"; sections.js timelineOf). A hybrid's other dan is under its main one, smaller.
- * Only without a timeline the list of 2026-10-27, scrolling as lyrics do, 5 sections at most: the first
- * section and the 2 after it; from the 3rd on, 2 before, the one being played, 2 after.
+ * its "artist - title [version]" (alone on maps other than 4K / 7K); too long for the header, it moves
+ * (TM.marquee). A highlight's row is coloured: kiai (the mapper's), inferred from the chart, or a momentary
+ * peak (secColorKiai, secColorPeak, secColorSpike).
+ * Shown: the predicted dan n s ago, now and n s ahead (secCellSpan), following the song (in a play, and the
+ * preview in song select; sections.js timelineOf). A hybrid's other dan is under its main one, smaller.
+ * Only without a timeline, the list of sections, scrolling as lyrics do, 5 at most: the first section and the
+ * 2 after it; from the 3rd on, 2 before, the one being played, 2 after.
  */
 (function () {
   'use strict';
@@ -31,10 +25,10 @@
   const DEBOUNCE_MS = 600;
   const BEFORE = 2; // sections shown before the one being played
   const AFTER = 2; // and after it
-  // the live cells lag the song by secLiveDelay seconds on the real clock (see _tick), within these
   // the smallest a live cell's line gets (of its size) before it moves instead (TM.marquee)
   const CELL_MIN_SCALE = 0.55;
-  // (down to −3 s: the cells as far ahead as the "+3초" one; the user, 2026-11-06: "-0.5는 에바야 -3까지")
+  // the live cells lag the song by secLiveDelay seconds on the real clock (see _tick), within these (down to
+  // −3 s: as far ahead as the default side cell)
   const LIVE_DELAY_MIN = -3;
   const LIVE_DELAY_MAX = 5;
   // the side cells' distance from now, as set (secCellSpan), within these (s)
@@ -46,26 +40,18 @@
     danEngine: '2.3.5+MMA 평균',
     dan7kModel: 'total_maniaset',
     danScoringMode: 'Reform',
-    // a highlight section's row colour: under kiai (the mapper's), or inferred from the chart (the user:
-    // "하이라이트 줄 색만", "추정은 다르게 표시")
+    // a highlight section's row colour: under kiai (the mapper's), or inferred from the chart
     secColorKiai: '#ffb067',
     secColorPeak: '#b9a6ff',
-    // a momentary peak's row (the testers: "순간적으로 밀도가 높아지는 부분", 2026-10-28)
+    // a momentary peak's row
     secColorSpike: '#ff7a8c',
-    // how late the live cells follow the song (s). Measured on a replay with its video (2026-10-31, Alpha
-    // Stamina Practice Pack [Die Winnipeg Die 1.15 ~ AlexDest (MidHigh)]): the timeline itself is on the notes
-    // being hit (best fit to the density −0.1 s, to the player's timing errors 0.0-0.1 s; errors grow within
-    // 0.2 s of a dense part's start) and tosu's data reaches the overlay about 0.1 s after the screen; so 0 is
-    // the hands' "now". The testers had felt that very display "1-2초 빠른", hence 1.75 at first; the user then
-    // found it 2 s late (2026-11-06: "우리가 2초 느려 그러니까 2초 빨라야 할듯"), so −0.25: a change starts
-    // 0.5 s before the notes change and is half done 0.1 s after. A setting, as the user chose ("설정으로
-    // 고르게"), since that feel differs from one player to the next
+    // how late the live cells follow the song (s, real clock). The timeline is on the notes being hit and
+    // tosu's data reaches the overlay about 0.1 s after the screen, so 0 is the hands' "now"; at −0.25 a change
+    // starts 0.5 s before the notes change and is half done 0.1 s after. A setting: the feel differs by player
     secLiveDelay: -0.25,
-    // the live cells' names (the user, 2026-11-11: "-3초 지금 +3초를 -3sec. now +3sec. 로 바꾸고 싶긴 해 (얘는
-    // 설정으로)"; CELL_LABELS)
+    // the live cells' names (CELL_LABELS)
     secCellLabels: 'English',
-    // how far the side cells look back and ahead (s), and the "now" cell alone (the user, 2026-11-12: "3초 뿐만
-    // 아니라 +-n초 도 원하는 사람도 있고, now (지금)만 원하는 경우도 있음")
+    // how far the side cells look back and ahead (s), and the "now" cell alone
     secCellSpan: 3,
     secNowOnly: false,
   };
@@ -142,8 +128,7 @@
         </div>`;
       mount.appendChild(this.root);
       // a live cell: the dan's name, its sublevel under it (the cells are narrow), a hybrid's other dan under that.
-      // A line too long for the cell gets smaller, down to CELL_MIN_SCALE, then moves (a Celestial "Transcendence
-      // III" was cut there; the user, 2026-11-11: "단 이름이 길면 잘리는 게 확인됐어")
+      // A line too long for the cell gets smaller, down to CELL_MIN_SCALE, then moves
       const line = (el) => TM.marquee(el, { minScale: CELL_MIN_SCALE });
       const cell = (which) => {
         const root = this.root.querySelector(`.tc-cell.is-${which}`);
@@ -199,8 +184,7 @@
 
     /**
      * the dan scale's name, small in the header, for Signicial and Shoegazer: they name their dans as Reform does
-     * (the user, 2026-11-14: "Signicial 과 reform 과의 구분이 필요할 거 같아"; the dan panel puts it where a hybrid's
-     * "RC" goes). 4K maps only: 7K ones are rated on the 7K dans
+     * (the dan panel puts it where a hybrid's "RC" goes). 4K maps only: 7K ones are rated on the 7K dans
      */
     _scaleTag() {
       const scale = String(this.s.danScoringMode || 'Reform').toLowerCase();
@@ -233,7 +217,7 @@
       if (bm.checksum && bm.checksum !== this.md5) {
         this.md5 = bm.checksum;
         this.version = String(bm.version || '');
-        // "artist - title [version]", as the dan panel's song line (the user, 2026-11-06: "난이도 이름까지 나오는게 맞다")
+        // "artist - title [version]", as the dan panel's song line
         const song = [bm.artist, bm.title].filter(Boolean).join(' - ');
         const version = this.version.trim();
         const tag = version.startsWith('[') && version.endsWith(']') ? version : `[${version}]`;
@@ -373,8 +357,7 @@
 
     /**
      * a hybrid's dan of its other notes, shown smaller under or beside its main one ("RC 5th" with an LN dan,
-     * "LN Yoake" with a rice one; the user, 2026-10-28: "롱놋은 롱놋, 단놋 (선택), 단놋은 단놋, 롱놋 (선택) … 주
-     * 노트는 글자가 크게, 서브 노트는 밑에 두고 글자를 상대적으로 작게"; no setting for it)
+     * "LN Yoake" with a rice one)
      */
     _secondText(dan) {
       const s = dan && dan.second;
@@ -383,7 +366,7 @@
 
     /**
      * [name, sublevel] of a dan on the scale shown (without a hybrid's second). 7K as 4K: the LN dan where it
-     * leads ("LN 3rd"), else the Regular one; no more "HY 5th", a dan mixed of the two (engine/hybrid_7k.js)
+     * leads ("LN 3rd"), else the Regular one (engine/hybrid_7k.js)
      */
     _danParts(dan) {
       if (dan.k7) {
@@ -431,7 +414,7 @@
         // the main notes' dan, a hybrid's other one beside it smaller
         const dan = document.createElement('span');
         dan.className = 'tc-dan';
-        dan.textContent = this._danParts(s.dan).join(' ').trim(); // a momentary peak: its colour alone (no "↑")
+        dan.textContent = this._danParts(s.dan).join(' ').trim(); // a momentary peak shows by its row's colour alone
         const second = this._secondText(s.dan);
         if (second) {
           const small = document.createElement('small');
@@ -450,10 +433,9 @@
     }
 
     /**
-     * the live cells (below) wherever the song is: in a play, and in song select at the preview's time (the
-     * user: "가사 대신에"; the list came back in song select and was taken for the lyrics again). The list only
-     * when there is no timeline: in a play the section being played lit, up to BEFORE sections before it and
-     * AFTER after it in view; otherwise its first rows
+     * the live cells (below) wherever the song is: in a play, and in song select at the preview's time. The list
+     * only when there is no timeline: in a play the section being played lit, up to BEFORE sections before it
+     * and AFTER after it in view; otherwise its first rows
      */
     _mark() {
       const timeline = this.result && this.result.key === this._key() ? this.result.timeline : null;
@@ -494,14 +476,12 @@
 
     /**
      * the predicted dan n s ago, now and n s ahead (secCellSpan, 3 by default; on the map's clock), or now alone
-     * (secNowOnly) — sections.js timelineOf: step by step, 0.1 s, as often as tosu sends the time (the user: "1초
-     * 간격보다 간격을 더 좁히고 싶은데"), set once a step; a rest or outside the notes "—"
+     * (secNowOnly) — sections.js timelineOf: step by step (0.1 s), set once a step; a rest or outside the notes "—"
      */
     _tick(timeline) {
       const step = (this.result && this.result.step) || 1000;
       // the cells run secLiveDelay behind the song (on the real clock: × the speed on the map's), as players
-      // feel a part once they are in it (testers, 2026-10-30: "싱크가 한 1-2초 빠른 느낌", "1초랑 2초 사이",
-      // "1초중반보단 많은듯"; a step's value takes in the 1.5 s on both sides of it)
+      // feel a part once they are in it (a step's value takes in the 1.5 s on both sides of it)
       const set = Number(this.s.secLiveDelay);
       const delay = Number.isFinite(set) ? Math.max(LIVE_DELAY_MIN, Math.min(LIVE_DELAY_MAX, set)) : TM.SECTION_DEFAULTS.secLiveDelay;
       const lag = delay * 1000 * (Number(this.mods && this.mods.rate) > 0 ? Number(this.mods.rate) : 1);
@@ -528,7 +508,7 @@
         const { root, val, sub, second } = this.ui.live[which];
         root.className = `tc-cell is-${which}${kind ? ` is-${kind}` : ''}`;
         const [name, level] = kind === 'rest' ? ['—', ''] : this._danParts(run.dan);
-        val.set(name); // a momentary peak: the cell's colour alone (no "↑")
+        val.set(name); // a momentary peak shows by the cell's colour alone
         sub.set(level);
         second.set(kind === 'rest' ? '' : this._secondText(run.dan));
       }

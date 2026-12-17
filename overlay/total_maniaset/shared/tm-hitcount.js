@@ -1,10 +1,10 @@
-/* total_maniaset — hitcount (판정 현황)
+/* total_maniaset — hitcount
  *
  * Two looks, picked with the hcStyle setting:
  *   Column — a borderless stats column: grade, accuracy, MA:PR / MA:GR / PR:GR ratios
  *            and every judgement as a small coloured label over a big number; beside the PR / GR /
- *            GD / BD numbers small fast (left) / late (right) counts (hcShowFastLate) from tosu's hit
- *            errors, split with the hit error bar's timing windows (TM.timingWindows, tm-hiterror.js).
+ *            GD / BD / MS numbers small fast (left) / late (right) counts (hcShowFastLate) from tosu's hit
+ *            errors (FL_ROWS, _fastLate).
  *   Box    — the "hitcount" overlay by 2ky (@s2skky): same box, fonts, colours,
  *            odometer digits and ratio bar, moved from tosu's legacy /ws API to v2.
  */
@@ -57,18 +57,15 @@
   /** tosu precise fields: every hit's error (ms, < 0 = early) for the fast / late split */
   TM.HITCOUNT_PRECISE_FILTERS = ['hitErrors', 'currentTime'];
 
-  // judgements that get fast / late counts: all but MAX (the user's call). For misses, fast = pressed
-  // before the window (its error is listed); late = the rest (pressed after it, or not at all).
+  // judgements that get fast / late counts: all but MAX. For misses, fast = pressed before the window (its error
+  // is listed); late = the rest (pressed after it, or not at all).
   const FL_ROWS = ['300', '200', '100', '50', '0'];
-  // tosu lists one error per press and one per long-note release, without saying which note it was.
-  // Splitting the errors by the timing windows does not work on long-note maps: ScoreV2 / lazer judge a
-  // release with wider windows, ScoreV1 judges a long note once (at its release), and a release often
-  // falls on another note's time. So every tosu v2 update — judgement counts and hit errors from the same
-  // moment — pairs the new errors with the new judgements (_fastLate): fast + late always equals the count.
-  // Under ScoreV1 the presses of long notes still to be judged are dropped; which errors those are comes
-  // from onPrecise: the song time each error arrived at (tosu precise has no song time here, so v2's
-  // beatmap.time.live advanced by the time since) minus the error, matched to the closest note within
-  // FL_MATCH_MS before / FL_MATCH_AFTER after.
+  // tosu lists one error per press and one per long-note release, without saying which note it was, and splitting
+  // them by the timing windows fails on long-note maps (ScoreV2 / lazer judge a release with wider windows, ScoreV1
+  // judges a long note once, at its release). So each tosu v2 update pairs its new errors with its new judgements
+  // (_fastLate): fast + late always equals the count. Under ScoreV1 the presses of long notes still to be judged
+  // are dropped; onPrecise tells them: the song time each error arrived at (_songTime) minus the error, matched to
+  // the closest note within FL_MATCH_MS before / FL_MATCH_AFTER after.
   const FL_MATCH_MS = 80;
   const FL_MATCH_AFTER = 20;
   // a row made smaller to fit the column (_fitFastLate): px kept free at the column's edges (the text's shadow),
@@ -297,9 +294,8 @@
             this.section.style.opacity = 1;
           }, TM.num(this.s.hcShowDelay, 1000));
         } else if (stateName === 'resultScreen' && from === 'play') {
-          // the results screen of a play or a replay played through: its counts stay up until it is left (the user,
-          // 2026-11-16: "hitcount 가 결과창에서 나가기 전까지만 띄우게", "다른 사람 기록도 한번 쭉 완주하고 나면 뜨게");
-          // not a result opened from the rankings, nor a replay left halfway (_resultsShown)
+          // the results screen of a play or a replay played through: its counts stay up until it is left; not a
+          // result opened from the rankings, nor a replay left halfway (_resultsShown)
           this.atResults = true;
         } else {
           this._resetBars();
@@ -412,17 +408,14 @@
     }
 
     /**
-     * tosu v2 (every 100 ms) sends the judgement counts and the hit error list from the same moment, so
-     * the errors that came in are paired with the judgements that came in:
-     * - a new miss takes the largest error outside the 50 window (pressed too early / late), if any;
-     *   a miss without one was never pressed (shown as late);
-     * - ScoreV1 judges a long note once, at its release, but tosu lists an error for the press too: the
-     *   errors beyond the new judgements are long-note presses still to be judged, and are dropped (those
-     *   matched to a head first, then the largest);
-     * - the rest go to the new judgements, the smallest |error| to MAX, then 300 … 50 — so fast + late
-     *   always equals the count. A long note's fast / late (ScoreV1) is its release's.
-     * Errors or judgements without a partner wait for the next update, once; a judgement still without
-     * one is a long note held past its window (no release error) and counts as late.
+     * tosu v2 (every 100 ms) sends the judgement counts and the hit error list from the same moment, so the new
+     * errors are paired with the new judgements:
+     * - a new miss takes the largest error outside the 50 window, if any; a miss without one was never pressed (late);
+     * - ScoreV1 judges a long note once, at its release, but tosu lists its press too: errors beyond the new
+     *   judgements are such presses and are dropped (those matched to a head first, then the largest);
+     * - the rest go to the new judgements, the smallest |error| to MAX, then 300 … 50, so fast + late = the count.
+     * Unpaired errors or judgements wait one update; a judgement still unpaired is a long note held past its window
+     * (no release error) and counts as late.
      */
     _fastLate(play) {
       if (this.style !== 'Column' || !this.s.hcShowFastLate || !this.fl) return;
@@ -515,13 +508,10 @@
     }
 
     /**
-     * The row (fast, count, late) is centred in the 200 px column, the default box. On marathon maps it got
-     * wider than that and ran past both edges: 5-digit fast and late beside a 5-digit count by 7 px each
-     * side, 6-digit ones beside a 6-digit count by 36. A row that does not fit gets its fast / late just
-     * small enough, down to FL_MIN of their size, then its count smaller too (in the same line height, so
-     * the rows below stay put), FL_EDGE to spare (2026-11-02, the user: "이거까지만 수정하자"). Measured as
-     * the numbers are (this font's 0 is far wider than its 1), and while their digit counts stay the same the
-     * sizes only ever get smaller, so they never go back and forth as the numbers change.
+     * The row (fast, count, late) is centred in the 200 px column; with marathon-sized numbers it can run past both
+     * edges. A row that does not fit gets its fast / late just small enough, down to FL_MIN of their size, then its
+     * count smaller too (same line height, so the rows below stay put), FL_EDGE to spare. Measured on the text itself
+     * (this font's digits differ in width); while the digit counts stay the same the sizes only ever get smaller.
      */
     _fitFastLate(k) {
       const el = this.flEls && this.flEls[k];
@@ -599,7 +589,7 @@
         { geki: n('geki'), h300: n('300'), katu: n('katu'), h100: n('100'), h50: n('50'), h0: n('0') },
         usesScoreV2(this.client, play.mods),
       );
-      // up to 4 decimals (the user, 2026-11-11: "소수점 자리는 최대 4자리만"; the setting offers 0-4)
+      // up to 4 decimals (the setting offers 0-4)
       const digits = TM.clamp(Math.round(TM.num(this.s.hcAccDecimals, 4)), 0, 4);
       this._set('acc', `${acc.toFixed(digits)}%`);
       const count = { '300g': n('geki'), '300': n('300'), '200': n('katu') };

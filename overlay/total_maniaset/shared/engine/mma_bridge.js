@@ -4,9 +4,8 @@
 // itself stays bit-exact (tests), this only rewrites its Reform (or LN Course) fields for display.
 //
 //   rc "mma"      ManiaMapAnalyser's Mixed estimate (+ its Companella fusion, as its overlay does)
-//   rc "average"  the mean of DanOverlay 2.3.5 and ManiaMapAnalyser — the best of the three on the
-//                 official Reform / TR1PLE / Shoegazer courses (README, "4K 계산 엔진") — turning into
-//                 2.3.5 alone over ManiaMapAnalyser's last dan (MMA_TOP_FADE)
+//   rc "average"  the mean of DanOverlay 2.3.5 and ManiaMapAnalyser, leaning to ManiaMapAnalyser on
+//                 speedjack (SJ_*) and turning into 2.3.5 alone over its last dan (MMA_TOP_FADE)
 //   ManiaMapAnalyser's numeric puts a dan's mid on the integer (Alpha mid = 11.0), so dp = numeric + 0.5.
 //   Hybrids (LN 30-70 %) get a second label: the LN dan next to the rice dan, or the rice dan next to
 //   the LN Course dan once DanOverlay routes the map to LN Course (LN > 45 %) — payload.tm_second,
@@ -22,23 +21,13 @@ const MMA_OPTIONS = {
   etternaVersion: '0.72.3', companellaEtternaVersion: '0.74.0',
 };
 const HYBRID_LN = [0.3, 0.7]; // LN ratio band shown as rice + LN
-// rc "average" at the top: ManiaMapAnalyser's estimate flattens over its last dan (its Azusa calibration
-// ends near "Iota low" — the FINAL (Ext.) IOTA and KAPPA courses read 19.06 / 19.01), while DanOverlay
-// 2.3.5 keeps Theta < Iota < Kappa apart (18.58 / 19.79 / 20.83). So between ManiaMapAnalyser dp 18.5 and
-// 19.0 its weight fades from 1/2 to 0. On 39 dan-labelled Reform charts (2nd Pack 6th-Epsilon, FINAL,
-// Finalmaps, Zeta Map Pack, FINAL (Ext.) and its map pack) the right dan goes 32 → 37 (Kappa 0/5 → 5/5);
-// charts under 18.5 are unchanged, and 18.4-18.6 / 18.9-19.2 give the same.
+// rc "average" at the top: ManiaMapAnalyser's estimate flattens over its last dan (its calibration ends near
+// Iota), while DanOverlay 2.3.5 keeps Theta < Iota < Kappa apart, so ManiaMapAnalyser's weight fades from 1/2
+// to 0 as its dp goes from 18.5 to 19.0.
 const MMA_TOP_FADE = [18.5, 19.0];
-// rc "average" on speedjack: DanOverlay 2.3.5 reads jacks at moderate density low (the user, 2026-10-31:
-// "speedjack … 코드잭과 달리 상대적으로 밀도가 많이 낮은 대신, bpm이 빠른 애들", "상대적으로 저평가된 파트들"). On
-// the Alpha / Gamma speedjack packs (95 labelled charts) the average read −0.49 dans, 2.3.5 −0.86, ManiaMapAnalyser
-// −0.12; across 649 labelled practice charts 2.3.5's shortfall sits where a row shares a column with the row before
-// for 20-45 % of the notes at 1.8-2.4 notes a row (−0.56 … −1.11; ManiaMapAnalyser −0.02 … −0.17), not on
-// chordjack (2.4+ notes a row: +0.04). So ManiaMapAnalyser's share rises from 1/2 to SJ_MMA as the jack share
-// goes SJ_JACK[0] → [1], falling back as rows grow from SJ_CHORD[0] to [1] notes (both rate-free). Mean error:
-// speedjack 0.53 → 0.33, the 554 practice charts 0.39 → 0.38 (named "jack" 0.45 → 0.38), the 21 official
-// Reform courses 0.22 → 0.23 (20/21 in their dan either way); the same within ±0.03 for nearby thresholds.
-// Bias by rate stayed flat before and after (speedjack −0.42 … −0.53 → −0.14 … −0.26 at 0.8-1.6x).
+// rc "average" on speedjack (fast jacks at moderate density, unlike chordjack), which DanOverlay 2.3.5 reads
+// low: ManiaMapAnalyser's share rises from 1/2 to SJ_MMA as the jack share (jackShape) goes SJ_JACK[0] → [1],
+// falling back as rows grow from SJ_CHORD[0] to [1] notes a row (both rate-free).
 const SJ_JACK = [0.15, 0.25];
 const SJ_CHORD = [2.3, 2.7];
 const SJ_MMA = 0.9;
@@ -111,7 +100,7 @@ const load = () =>
   ]));
 
 /**
- * ManiaMapAnalyser on one chart: { numeric, estDiff, algo, lnRatio, columnCount } (numeric on its own
+ * ManiaMapAnalyser on one chart: { numeric, estDiff, algo, lnRatio, columnCount, shape } (numeric on its own
  * scale, null when it gives none). rate = clock rate (DT 1.5 …); classic = stable without ScoreV2.
  */
 export async function runMma(rawText, rate, classic) {
@@ -141,8 +130,7 @@ export async function runMma(rawText, rate, classic) {
     }
   }
   // null stays null: ManiaMapAnalyser has no number for a chart off its table ("> CloverWisp Theta High",
-  // "< … Low"), and Number(null) is 0 — which averaged a DT Rite of Ascendancy's Kappa (20.99) down to 10th
-  // Mid-High (the user, 2026-11-12: "아직 수정해야 할 부분이 남아있는 거 같아"); then DanOverlay 2.3.5 alone
+  // "< … Low"), and Number(null) would be 0 and drag the average down; applyRc then uses DanOverlay 2.3.5 alone
   const finite = (x) => x != null && Number.isFinite(Number(x));
   if (!finite(numeric)) numeric = rcLabelToNumeric(estDiff); // null for "<" / ">" too
   const summary = res.parsedSummary || {};
@@ -209,9 +197,7 @@ export function applyRc(payload, mma, rc) {
   const part = mma ? lnPart(mma.estDiff) : null;
   if (lnCourse) {
     // the same rule on the LN Course scale: the engine's dp_ln — total_maniaset's LN model (tm_ln4k.js,
-    // job lnModel) — with ManiaMapAnalyser's LN level, which starts at LN 5 (below it the model's alone).
-    // Model + ManiaMapAnalyser beats both and DanOverlay on the 4K LN Dan Courses (leave-one-out) and on
-    // independent packs (Hylotl's LN Packs, *Luna): README "4K 판정".
+    // job lnModel) — with ManiaMapAnalyser's LN level, which starts at LN 5 (below it the model's alone)
     const model = Number(payload.ln_course.dp_ln);
     const mmaLn = part ? part.dp : null;
     if (mmaLn !== null && model > 0) {
